@@ -1,6 +1,6 @@
 # Changelog
 
-PRs are stacked. Merge in order, 1 to 14.
+PRs are stacked. Merge in order, 1 to 21.
 
 1. SRT export, per-scene ElevenLabs voice, re-run keeps scenes
 2. Batch queue and worker
@@ -16,5 +16,9 @@ PRs are stacked. Merge in order, 1 to 14.
 12. Direct upload to YouTube and TikTok (needs OAuth keys in Settings)
 13. UI polish: stage progress bar, clearer error box, this changelog
 14. Phone/Termux profile (480p, thread cap), mobile layout fixes found in a browser check, README rewrite
+15. Multi-language output: translated copies per language (script, voice, captions)
+16. Voice picker in Settings, ElevenLabs voice cloning, default voice per language
+17. Music that changes by scene mood (mood-tagged tracks, crossfaded bed)
+18. Script analysis: hook strength in the first 3 seconds, scene split suggestions
 
 All API keys are entered in the Settings page and stored in data/settings.json (0600).
