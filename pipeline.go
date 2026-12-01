@@ -426,5 +426,6 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 	if sn, err := writeSRT(p, starts, durs); err == nil {
 		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
 	}
+	st.applyBranding(p, outPath, s)
 	return outName, nil
 }
