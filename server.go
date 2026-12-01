@@ -73,10 +73,12 @@ func NewServer(st *Store) http.Handler {
 		w.Write(logoSVG)
 	})
 
+	registerManageRoutes(mux, st)
+
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()
 		defer st.mu.Unlock()
-		writeJSON(w, st.Settings)
+		writeJSON(w, st.Settings.masked())
 	})
 	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var s Settings
@@ -85,6 +87,8 @@ func NewServer(st *Store) http.Handler {
 			return
 		}
 		st.mu.Lock()
+		s.mergeSecrets(st.Settings)
+		s.normalize()
 		st.Settings = s
 		err := saveSettings(st.dir, s)
 		st.mu.Unlock()
@@ -92,7 +96,7 @@ func NewServer(st *Store) http.Handler {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		writeJSON(w, s)
+		writeJSON(w, s.masked())
 	})
 
 	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
