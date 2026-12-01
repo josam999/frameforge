@@ -129,6 +129,7 @@ function renderProject(p) {
           <button class="btn small secondary up" title="فوق">↑</button>
           <button class="btn small secondary down" title="تحت">↓</button>
           <button class="btn small secondary del">حذف المشهد</button>
+          <button class="btn small secondary prev">معاينة المشهد</button>
         </div>
         <div class="row">
           <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
@@ -163,6 +164,7 @@ function renderProject(p) {
       } catch (e) { toast(e.message); }
     };
     d.querySelector(".text-save").onclick = () => act(`/scenes/${i}/text`, "POST", { text: te.value }, "اتحفظ النص");
+    d.querySelector(".prev").onclick = (ev) => showPreview(ev.target, `/api/projects/${p.id}/scenes/${i}/preview`);
     d.querySelector(".up").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: -1 });
     d.querySelector(".down").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: 1 });
     d.querySelector(".del").onclick = () => { if (confirm("تحذف المشهد؟")) act(`/scenes/${i}`, "DELETE"); };
@@ -351,6 +353,26 @@ $("#add-scene-btn").onclick = async () => {
     openProject(currentProject.id);
   } catch (e) { toast(e.message); }
 };
+
+// Quick low-res silent preview in a floating player.
+async function showPreview(btn, path) {
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "بيجهّز...";
+  try {
+    const r = await api(path, { method: "POST" });
+    let v = document.getElementById("preview-video");
+    if (!v) {
+      v = document.createElement("video");
+      v.id = "preview-video"; v.controls = true;
+      v.style.cssText = "position:fixed;bottom:12px;left:12px;max-height:50vh;max-width:90vw;z-index:50;background:#000;border-radius:8px";
+      document.body.appendChild(v);
+    }
+    v.src = r.url + "?t=" + Date.now();
+    v.play().catch(() => {});
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
+$("#preview-btn").onclick = (ev) => { if (currentProject) showPreview(ev.target, `/api/projects/${currentProject.id}/preview`); };
 
 $("#run-btn").onclick = async () => {
   if (!currentProject) return;
