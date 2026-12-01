@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 )
 
 func main() {
@@ -23,6 +24,9 @@ func main() {
 	}
 	if *demo {
 		st.SeedDemo()
+	}
+	if missing := checkTools(); len(missing) > 0 {
+		log.Printf("WARNING: %s not found in PATH; rendering will fail until it is installed", strings.Join(missing, ", "))
 	}
 	fmt.Printf("FrameForge dashboard: http://%s\n", *addr)
 	log.Fatal(http.ListenAndServe(*addr, NewServer(st)))
