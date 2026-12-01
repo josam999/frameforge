@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	_ "embed"
 )
@@ -32,11 +33,12 @@ type projectSummary struct {
 }
 
 type sceneView struct {
-	Text     string  `json:"text"`
-	Keywords string  `json:"keywords"`
-	MediaURL string  `json:"media_url,omitempty"`
-	MediaKind string `json:"media_kind,omitempty"`
-	Duration float64 `json:"duration"`
+	Text      string  `json:"text"`
+	Keywords  string  `json:"keywords"`
+	MediaURL  string  `json:"media_url,omitempty"`
+	MediaKind string  `json:"media_kind,omitempty"`
+	Duration  float64 `json:"duration"`
+	VoiceID   string  `json:"voice_id,omitempty"`
 }
 
 type projectView struct {
@@ -47,6 +49,7 @@ type projectView struct {
 	Log       []string    `json:"log,omitempty"`
 	Scenes    []sceneView `json:"scenes"`
 	OutputURL string      `json:"output_url,omitempty"`
+	SRTURL    string      `json:"srt_url,omitempty"`
 }
 
 func NewServer(st *Store) http.Handler {
@@ -139,7 +142,7 @@ func NewServer(st *Store) http.Handler {
 		}
 		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log}
 		for _, sc := range p.Scenes {
-			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind}
+			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID}
 			if sc.Media != "" {
 				sv.MediaURL = "/files/" + p.ID + "/" + sc.Media
 			}
@@ -147,6 +150,9 @@ func NewServer(st *Store) http.Handler {
 		}
 		if p.Output != "" {
 			v.OutputURL = "/files/" + p.ID + "/" + p.Output
+		}
+		if p.Subtitles != "" {
+			v.SRTURL = "/files/" + p.ID + "/" + p.Subtitles
 		}
 		st.mu.Unlock()
 		writeJSON(w, v)
@@ -196,6 +202,30 @@ func NewServer(st *Store) http.Handler {
 		})
 		go st.fetchSceneAsset(p, sc) // re-fetch just this scene
 		writeJSON(w, map[string]string{"status": "refetching"})
+	})
+
+	mux.HandleFunc("POST /api/projects/{id}/scenes/{i}/voice", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		i, err := strconv.Atoi(r.PathValue("i"))
+		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
+			st.mu.Unlock()
+			http.Error(w, "not found", 404)
+			return
+		}
+		st.mu.Unlock()
+		var in struct {
+			VoiceID string `json:"voice_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		st.update(p, func() {
+			p.Scenes[i].VoiceID = strings.TrimSpace(in.VoiceID)
+			p.addLog("scene %d: voice set to %q (applies on next run)", i+1, p.Scenes[i].VoiceID)
+		})
+		writeJSON(w, map[string]string{"status": "saved"})
 	})
 
 	mux.HandleFunc("GET /files/{id}/{name}", func(w http.ResponseWriter, r *http.Request) {
