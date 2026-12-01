@@ -27,7 +27,11 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 	var err error
 	switch {
 	case s.ElevenLabsAPIKey != "":
-		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, s.ElevenLabsVoiceID, out)
+		voice := s.ElevenLabsVoiceID
+		if sc.VoiceID != "" {
+			voice = sc.VoiceID
+		}
+		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, out)
 		if err != nil {
 			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
 			if s.FallbackVoice {
