@@ -39,6 +39,7 @@ type sceneView struct {
 	MediaKind string  `json:"media_kind,omitempty"`
 	Duration  float64 `json:"duration"`
 	VoiceID   string  `json:"voice_id,omitempty"`
+	Length    float64 `json:"length,omitempty"`
 }
 
 type projectView struct {
@@ -142,7 +143,7 @@ func NewServer(st *Store) http.Handler {
 		}
 		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log}
 		for _, sc := range p.Scenes {
-			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID}
+			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID, Length: sc.Length}
 			if sc.Media != "" {
 				sv.MediaURL = "/files/" + p.ID + "/" + sc.Media
 			}
@@ -224,6 +225,30 @@ func NewServer(st *Store) http.Handler {
 		st.update(p, func() {
 			p.Scenes[i].VoiceID = strings.TrimSpace(in.VoiceID)
 			p.addLog("scene %d: voice set to %q (applies on next run)", i+1, p.Scenes[i].VoiceID)
+		})
+		writeJSON(w, map[string]string{"status": "saved"})
+	})
+
+	mux.HandleFunc("POST /api/projects/{id}/scenes/{i}/length", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		i, err := strconv.Atoi(r.PathValue("i"))
+		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
+			st.mu.Unlock()
+			http.Error(w, "not found", 404)
+			return
+		}
+		st.mu.Unlock()
+		var in struct {
+			Seconds float64 `json:"seconds"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Seconds < 0 || in.Seconds > 120 {
+			http.Error(w, "seconds must be between 0 and 120", 400)
+			return
+		}
+		st.update(p, func() {
+			p.Scenes[i].Length = in.Seconds
+			p.addLog("scene %d: length set to %.1fs (0 = auto, applies on next run)", i+1, in.Seconds)
 		})
 		writeJSON(w, map[string]string{"status": "saved"})
 	})
