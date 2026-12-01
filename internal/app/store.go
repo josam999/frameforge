@@ -28,22 +28,23 @@ type Scene struct {
 
 // Project is one video job with its pipeline state.
 type Project struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Script    string    `json:"script"`
-	CreatedAt time.Time `json:"created_at"`
-	Status    string    `json:"status"` // draft planning assets voice rendering done failed
-	Error     string    `json:"error,omitempty"`
-	Log       []string  `json:"log"`
-	Scenes    []*Scene  `json:"scenes"`
-	Output    string    `json:"output,omitempty"`
-	Subtitles string    `json:"subtitles,omitempty"`
-	Style     *Style    `json:"style,omitempty"` // template/preset on top of global settings; nil = global
-	StyleName string    `json:"style_name,omitempty"`
-	BrandOff  bool      `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
-	MoodMusic bool      `json:"mood_music,omitempty"` // switch music track by scene mood
-	Lang      string    `json:"lang,omitempty"`       // output language code, empty = as written
-	Usage     *Usage    `json:"usage,omitempty"`      // per-video service usage for the report
+	ID        string      `json:"id"`
+	Title     string      `json:"title"`
+	Script    string      `json:"script"`
+	CreatedAt time.Time   `json:"created_at"`
+	Status    string      `json:"status"` // draft planning assets voice rendering done failed
+	Error     string      `json:"error,omitempty"`
+	Log       []string    `json:"log"`
+	Scenes    []*Scene    `json:"scenes"`
+	Output    string      `json:"output,omitempty"`
+	Subtitles string      `json:"subtitles,omitempty"`
+	Style     *Style      `json:"style,omitempty"` // template/preset on top of global settings; nil = global
+	StyleName string      `json:"style_name,omitempty"`
+	Captions  *CaptionCfg `json:"captions,omitempty"`   // per-project caption override; nil = use the global caption settings
+	BrandOff  bool        `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
+	MoodMusic bool        `json:"mood_music,omitempty"` // switch music track by scene mood
+	Lang      string      `json:"lang,omitempty"`       // output language code, empty = as written
+	Usage     *Usage      `json:"usage,omitempty"`      // per-video service usage for the report
 
 	dir string
 

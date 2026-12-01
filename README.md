@@ -54,7 +54,7 @@ Nothing is read from environment variables or the code. Open **Settings** in the
 - Stock footage from Pexels/Pixabay, or your own video/image per scene
 - Narration with ElevenLabs, per-scene voice, free fallback voice
 - Transitions, whoosh sound effects, background music library with ducking
-- Captions: classic, karaoke, word-by-word, box. Arabic fonts (one-click Tajawal and Amiri, or upload your own)
+- Captions are the main feature. Dashboard controls for style (karaoke, word-by-word, box, classic), font (installed, one-click downloads, or upload your own), size, colors (text, active word, outline, box), outline width, box opacity, position (top/middle/bottom), animation (pop, fade, slide), bold and uppercase, with a live preview and a real ffmpeg preview frame. Set them globally in Settings, or override them for one video on its project page. Arabic is shaped correctly through libass.
 - Video templates (reels, shorts, explainer, square) and saved style presets
 - Fast silent preview (360p) for one scene or the whole video
 - Edit, add, delete and reorder scenes; rename, cancel, delete projects
@@ -62,8 +62,7 @@ Nothing is read from environment variables or the code. Open **Settings** in the
 - `.srt` export
 - Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
 - Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
-- Multi-language output: one video, translated copies per language with voice and captions
-- Voice picker and ElevenLabs voice cloning, with a default voice per language
+- Voice picker and ElevenLabs voice cloning, with a default voice per language (narration language only, there is no translation feature)
 - Music that follows the scene mood (tag each track, the bed crossfades by mood)
 - Script analysis: scores the hook in the first 3 seconds and suggests a scene split
 - Branding: logo watermark plus a fixed intro/outro on every video, off per project if you want

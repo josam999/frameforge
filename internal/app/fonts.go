@@ -24,6 +24,9 @@ func (st *Store) fontsDir() string { return filepath.Join(st.dir, "fonts") }
 var recommendedFonts = map[string]struct{ File, URL, Label string }{
 	"tajawal": {"Tajawal-Bold.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-Bold.ttf", "Tajawal (عصري، واضح)"},
 	"amiri":   {"Amiri-Bold.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf", "Amiri (نسخ كلاسيكي)"},
+	"almarai": {"Almarai-Bold.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/almarai/Almarai-Bold.ttf", "Almarai (عربي بسيط)"},
+	"anton":   {"Anton-Regular.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf", "Anton (إنجليزي عريض)"},
+	"bebas":   {"BebasNeue-Regular.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf", "Bebas Neue (إنجليزي)"},
 }
 
 // fontFamily reads the family name from a TrueType/OpenType name table.

@@ -47,7 +47,16 @@ type Settings struct {
 	CaptionColor       string  `json:"caption_color"`
 	CaptionHighlight   string  `json:"caption_highlight"`
 	CaptionFont        string  `json:"caption_font"` // font family, empty = automatic
-	DuckPreset         string  `json:"duck_preset"`  // light | medium | strong
+
+	CaptionOutlineColor string `json:"caption_outline_color"`
+	CaptionOutlineWidth int    `json:"caption_outline_width"` // 0-12
+	CaptionBoxColor     string `json:"caption_box_color"`     // box style background
+	CaptionBoxOpacity   int    `json:"caption_box_opacity"`   // 0-100
+	CaptionPosition     string `json:"caption_position"`      // top | middle | bottom
+	CaptionAnimation    string `json:"caption_animation"`     // auto | none | pop | fade | slide
+	CaptionUppercase    bool   `json:"caption_uppercase"`
+	CaptionBold         bool   `json:"caption_bold"`
+	DuckPreset          string `json:"duck_preset"` // light | medium | strong
 
 	VoicesByLang map[string]string `json:"voices_by_lang,omitempty"` // ElevenLabs voice per language code
 
@@ -59,26 +68,33 @@ type Settings struct {
 
 func defaultSettings() Settings {
 	return Settings{
-		GeminiModel:        "gemini-2.0-flash",
-		ElevenLabsVoiceID:  "21m00Tcm4TlvDq8ikWAM",
-		UseGemini:          true,
-		UsePexels:          true,
-		UsePixabay:         true,
-		FallbackVoice:      true,
-		CacheEnabled:       true,
-		Transition:         "fade",
-		TransitionDuration: 0.6,
-		Orientation:        "vertical",
-		SfxEnabled:         true,
-		SfxVolume:          0.5,
-		CaptionsEnabled:    true,
-		MusicVolume:        0.18,
-		MusicDuck:          true,
-		DuckPreset:         "medium",
-		CaptionStyle:       "karaoke",
-		CaptionColor:       "#FFFFFF",
-		CaptionHighlight:   "#FFD400",
-		PerformanceProfile: "auto",
+		GeminiModel:         "gemini-2.0-flash",
+		ElevenLabsVoiceID:   "21m00Tcm4TlvDq8ikWAM",
+		UseGemini:           true,
+		UsePexels:           true,
+		UsePixabay:          true,
+		FallbackVoice:       true,
+		CacheEnabled:        true,
+		Transition:          "fade",
+		TransitionDuration:  0.6,
+		Orientation:         "vertical",
+		SfxEnabled:          true,
+		SfxVolume:           0.5,
+		CaptionsEnabled:     true,
+		MusicVolume:         0.18,
+		MusicDuck:           true,
+		DuckPreset:          "medium",
+		CaptionStyle:        "karaoke",
+		CaptionColor:        "#FFFFFF",
+		CaptionHighlight:    "#FFD400",
+		CaptionOutlineColor: "#000000",
+		CaptionOutlineWidth: 3,
+		CaptionBoxColor:     "#000000",
+		CaptionBoxOpacity:   60,
+		CaptionPosition:     "bottom",
+		CaptionAnimation:    "auto",
+		CaptionBold:         true,
+		PerformanceProfile:  "auto",
 	}
 }
 
@@ -237,6 +253,28 @@ func (s *Settings) normalize() {
 		s.CaptionHighlight = "#FFD400"
 	}
 	s.CaptionFont = strings.TrimSpace(s.CaptionFont)
+	if !hexColorRe.MatchString(s.CaptionOutlineColor) {
+		s.CaptionOutlineColor = "#000000"
+	}
+	if !hexColorRe.MatchString(s.CaptionBoxColor) {
+		s.CaptionBoxColor = "#000000"
+	}
+	if s.CaptionOutlineWidth < 0 || s.CaptionOutlineWidth > 12 {
+		s.CaptionOutlineWidth = 3
+	}
+	if s.CaptionBoxOpacity < 0 || s.CaptionBoxOpacity > 100 {
+		s.CaptionBoxOpacity = 60
+	}
+	switch s.CaptionPosition {
+	case "top", "middle", "bottom":
+	default:
+		s.CaptionPosition = "bottom"
+	}
+	switch s.CaptionAnimation {
+	case "auto", "none", "pop", "fade", "slide":
+	default:
+		s.CaptionAnimation = "auto"
+	}
 	s.SfxVolume = clampF(s.SfxVolume, 0, 2, 0.5)
 	s.MusicVolume = clampF(s.MusicVolume, 0, 2, 0.18)
 	if s.CaptionFontSize < 0 || s.CaptionFontSize > 200 {
