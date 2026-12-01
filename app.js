@@ -15,6 +15,7 @@ document.querySelectorAll("nav button").forEach((b) =>
   b.addEventListener("click", () => {
     if (b.dataset.view === "projects") loadProjects();
     if (b.dataset.view === "settings") loadSettings();
+    if (b.dataset.view === "new") loadStyles();
     show(b.dataset.view);
   }));
 
@@ -92,6 +93,9 @@ function renderProject(p) {
   $("#run-btn").disabled = working(p.status);
   $("#cancel-btn").classList.toggle("hidden", !working(p.status));
   $("#rename-btn").disabled = working(p.status);
+  const ss = $("#style-select");
+  ss.disabled = working(p.status);
+  $("#p-style-name").textContent = p.style_name ? "الستايل: " + p.style_name : "";
   $("#delete-btn").disabled = working(p.status);
   $("#add-scene-btn").disabled = working(p.status);
   const dl = $("#download-link");
@@ -193,6 +197,53 @@ function renderProject(p) {
   });
 }
 
+let TEMPLATES = [];
+async function loadStyles() {
+  TEMPLATES = await api("/api/templates");
+  const presets = await api("/api/presets");
+  const nt = $("#new-template"), np = $("#new-preset"), ss = $("#style-select");
+  nt.innerHTML = `<option value="">الإعدادات العامة</option>` +
+    TEMPLATES.map((t) => `<option value="${t.id}">${t.label} (${t.info})</option>`).join("");
+  np.innerHTML = `<option value="">بدون</option>`;
+  ss.innerHTML = `<option value="">ستايل: الإعدادات العامة</option>` +
+    TEMPLATES.map((t) => `<option value="t:${t.id}">قالب: ${t.label}</option>`).join("") +
+    presets.map((n) => `<option value="p:${n}">محفوظ: ${n}</option>`).join("");
+  presets.forEach((n) => {
+    const o = document.createElement("option");
+    o.value = n; o.textContent = n;
+    np.appendChild(o);
+  });
+}
+
+$("#style-select").onchange = async (e) => {
+  if (!currentProject) return;
+  const v = e.target.value;
+  const body = v.startsWith("t:") ? { template: v.slice(2) } : v.startsWith("p:") ? { preset: v.slice(2) } : {};
+  try {
+    await api(`/api/projects/${currentProject.id}/style`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    toast("اتطبق الستايل، شغّل تاني عشان يتطبق");
+    openProject(currentProject.id);
+  } catch (err) { toast(err.message); }
+};
+
+$("#save-style-btn").onclick = async () => {
+  const name = prompt("اسم الستايل المحفوظ");
+  if (!name || !name.trim()) return;
+  try {
+    await api("/api/presets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, project_id: currentProject ? currentProject.id : "" }),
+    });
+    await loadStyles();
+    toast("اتحفظ الستايل");
+  } catch (err) { toast(err.message); }
+};
+
 $("#create-btn").onclick = async () => {
   const title = $("#new-title").value.trim() || "مشروع بدون اسم";
   const script = $("#new-script").value.trim();
@@ -200,7 +251,7 @@ $("#create-btn").onclick = async () => {
   const p = await api("/api/projects", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, script }),
+    body: JSON.stringify({ title, script, template: $("#new-template").value, preset: $("#new-preset").value }),
   });
   $("#new-title").value = ""; $("#new-script").value = "";
   openProject(p.id);
@@ -333,6 +384,7 @@ $("#save-settings").onclick = async () => {
 
 // initial route
 (async () => {
+  try { await loadStyles(); } catch (e) { /* styles are optional */ }
   const h = location.hash.replace("#", "");
   if (h === "settings") { await loadSettings(); show("settings"); }
   else if (h === "new") show("new");
