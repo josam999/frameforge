@@ -1,0 +1,77 @@
+package app
+
+import (
+	"errors"
+	"strings"
+)
+
+const queueSize = 1000
+
+// startQueue runs queued projects one at a time, in the order they were added.
+func (st *Store) startQueue() {
+	st.queue = make(chan *Project, queueSize)
+	go func() {
+		for p := range st.queue {
+			st.mu.Lock()
+			still := p.Status == "queued"
+			st.mu.Unlock()
+			if still {
+				st.runPipeline(p)
+			}
+		}
+	}()
+}
+
+// enqueue marks a project queued and hands it to the worker.
+func (st *Store) enqueue(p *Project) error {
+	st.mu.Lock()
+	if isWorking(p.Status) {
+		st.mu.Unlock()
+		return errors.New("already running or queued")
+	}
+	p.Status, p.Error = "queued", ""
+	p.addLog("added to queue")
+	st.saveProjectLocked(p)
+	st.mu.Unlock()
+	select {
+	case st.queue <- p:
+		return nil
+	default:
+		st.update(p, func() { p.Status, p.Error = "draft", "queue is full" })
+		return errors.New("queue is full")
+	}
+}
+
+type batchItem struct {
+	Title  string `json:"title"`
+	Script string `json:"script"`
+}
+
+// enqueueBatch creates one project per non-empty script and queues them all.
+func (st *Store) enqueueBatch(items []batchItem) ([]string, error) {
+	var ids []string
+	for i, it := range items {
+		script := strings.TrimSpace(it.Script)
+		if script == "" {
+			continue
+		}
+		title := strings.TrimSpace(it.Title)
+		if title == "" {
+			r := []rune(script)
+			if len(r) > 40 {
+				r = r[:40]
+			}
+			title = strings.Join(strings.Fields(string(r)), " ")
+		}
+		_ = i
+		p, err := st.newProject(title, script)
+		if err != nil {
+			return ids, err
+		}
+		if err := st.enqueue(p); err != nil {
+			return ids, err
+		}
+		ids = append(ids, p.ID)
+	}
+	return ids, nil
+}
