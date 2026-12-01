@@ -44,6 +44,7 @@ type Project struct {
 	BrandOff  bool      `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
 	MoodMusic bool      `json:"mood_music,omitempty"` // switch music track by scene mood
 	Lang      string    `json:"lang,omitempty"`       // output language code, empty = as written
+	Usage     *Usage    `json:"usage,omitempty"`      // per-video service usage for the report
 
 	dir string
 
