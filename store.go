@@ -22,6 +22,7 @@ type Scene struct {
 	Duration  float64 `json:"duration"`
 	Length    float64 `json:"length,omitempty"`   // min seconds on screen, 0 = auto
 	VoiceID   string  `json:"voice_id,omitempty"` // per-scene ElevenLabs voice, empty = default
+	Mood      string  `json:"mood,omitempty"`     // calm upbeat dramatic sad mysterious, empty = guessed
 
 	narration string // narration file name, set during the voice stage
 }
@@ -40,7 +41,8 @@ type Project struct {
 	Subtitles string    `json:"subtitles,omitempty"`
 	Style     *Style    `json:"style,omitempty"` // template/preset on top of global settings; nil = global
 	StyleName string    `json:"style_name,omitempty"`
-	Lang      string    `json:"lang,omitempty"` // output language code, empty = as written
+	MoodMusic bool      `json:"mood_music,omitempty"` // switch music track by scene mood
+	Lang      string    `json:"lang,omitempty"`       // output language code, empty = as written
 
 	dir string
 
