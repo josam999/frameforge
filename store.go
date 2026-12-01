@@ -1,0 +1,131 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// Scene is one beat of the video: its line of script, the stock-footage
+// search keywords, and the media the pipeline found or made for it.
+type Scene struct {
+	Text      string  `json:"text"`
+	Keywords  string  `json:"keywords"`
+	Media     string  `json:"media"` // file name inside the project dir
+	MediaKind string  `json:"media_kind"`
+	Duration  float64 `json:"duration"`
+
+	narration string // narration file name, set during the voice stage
+}
+
+// Project is one video job with its pipeline state.
+type Project struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Script    string    `json:"script"`
+	CreatedAt time.Time `json:"created_at"`
+	Status    string    `json:"status"` // draft planning assets voice rendering done failed
+	Error     string    `json:"error,omitempty"`
+	Log       []string  `json:"log"`
+	Scenes    []*Scene  `json:"scenes"`
+	Output    string    `json:"output,omitempty"`
+
+	dir string
+}
+
+func isWorking(status string) bool {
+	switch status {
+	case "planning", "assets", "voice", "rendering":
+		return true
+	}
+	return false
+}
+
+func (p *Project) addLog(format string, a ...interface{}) {
+	p.Log = append(p.Log, time.Now().Format("15:04:05")+" "+fmt.Sprintf(format, a...))
+	if len(p.Log) > 300 {
+		p.Log = p.Log[len(p.Log)-300:]
+	}
+}
+
+// Store owns settings, projects and their persistence under the data dir.
+type Store struct {
+	dir      string
+	mu       sync.Mutex
+	Settings Settings
+	Projects map[string]*Project
+}
+
+func OpenStore(dir string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Join(dir, "projects"), 0o755); err != nil {
+		return nil, err
+	}
+	os.MkdirAll(filepath.Join(dir, "cache"), 0o755)
+	st := &Store{dir: dir, Settings: loadSettings(dir), Projects: map[string]*Project{}}
+	entries, _ := os.ReadDir(filepath.Join(dir, "projects"))
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, "projects", e.Name(), "project.json"))
+		if err != nil {
+			continue
+		}
+		var p Project
+		if json.Unmarshal(b, &p) != nil {
+			continue
+		}
+		p.dir = filepath.Join(dir, "projects", e.Name())
+		if isWorking(p.Status) { // interrupted run
+			p.Status = "draft"
+			p.addLog("previous run was interrupted; back to draft")
+		}
+		st.Projects[p.ID] = &p
+	}
+	return st, nil
+}
+
+func (st *Store) saveProjectLocked(p *Project) {
+	b, _ := json.MarshalIndent(p, "", "  ")
+	os.WriteFile(filepath.Join(p.dir, "project.json"), b, 0o644)
+}
+
+// update mutates a project under the lock and persists it.
+func (st *Store) update(p *Project, fn func()) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	fn()
+	st.saveProjectLocked(p)
+}
+
+func randID() string {
+	b := make([]byte, 3)
+	rand.Read(b)
+	return time.Now().Format("060102-150405") + "-" + hex.EncodeToString(b)
+}
+
+func (st *Store) newProject(title, script string) (*Project, error) {
+	p := &Project{
+		ID:        randID(),
+		Title:     title,
+		Script:    script,
+		CreatedAt: time.Now(),
+		Status:    "draft",
+		dir:       filepath.Join(st.dir, "projects", randID()),
+	}
+	// keep dir name == id for tidy URLs
+	p.dir = filepath.Join(st.dir, "projects", p.ID)
+	if err := os.MkdirAll(p.dir, 0o755); err != nil {
+		return nil, err
+	}
+	st.mu.Lock()
+	st.Projects[p.ID] = p
+	st.saveProjectLocked(p)
+	st.mu.Unlock()
+	return p, nil
+}
