@@ -14,6 +14,7 @@ import (
 // Scene is one beat of the video: its line of script, the stock-footage
 // search keywords, and the media the pipeline found or made for it.
 type Scene struct {
+	ID        string  `json:"id,omitempty"` // stable id, names the media file
 	Text      string  `json:"text"`
 	Keywords  string  `json:"keywords"`
 	Media     string  `json:"media"` // file name inside the project dir
@@ -39,6 +40,8 @@ type Project struct {
 	Subtitles string    `json:"subtitles,omitempty"`
 
 	dir string
+
+	cancelReq bool // set by the cancel endpoint, checked between pipeline steps
 }
 
 func isWorking(status string) bool {
@@ -97,7 +100,7 @@ func OpenStore(dir string) (*Store, error) {
 
 func (st *Store) saveProjectLocked(p *Project) {
 	b, _ := json.MarshalIndent(p, "", "  ")
-	os.WriteFile(filepath.Join(p.dir, "project.json"), b, 0o644)
+	writeFileAtomic(filepath.Join(p.dir, "project.json"), b, 0o644)
 }
 
 // update mutates a project under the lock and persists it.
