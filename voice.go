@@ -25,6 +25,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 	sc.narration = name
 
 	var err error
+	via := ""
 	switch {
 	case s.ElevenLabsAPIKey != "":
 		voice := voiceFor(s, p.Lang)
@@ -32,16 +33,31 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 			voice = sc.VoiceID
 		}
 		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, out)
+		via = "elevenlabs"
 		if err != nil {
 			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
+			via = ""
 			if s.FallbackVoice {
 				err = googleTTSLang(sc.Text, out, p.Lang)
+				via = "google"
 			}
 		}
 	case s.FallbackVoice:
 		err = googleTTSLang(sc.Text, out, p.Lang)
+		via = "google"
 	default:
 		err = fmt.Errorf("no voice provider configured")
+	}
+	if err == nil {
+		switch via {
+		case "elevenlabs":
+			st.update(p, func() {
+				p.use().ElevenChars += len([]rune(sc.Text))
+				p.use().ElevenScenes++
+			})
+		case "google":
+			st.update(p, func() { p.use().LocalTTSScenes++ })
+		}
 	}
 
 	if err != nil {
