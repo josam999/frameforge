@@ -253,6 +253,25 @@ func NewServer(st *Store) http.Handler {
 		writeJSON(w, map[string]string{"status": "saved"})
 	})
 
+	mux.HandleFunc("GET /api/music", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, st.listMusic())
+	})
+	mux.HandleFunc("POST /api/music", func(w http.ResponseWriter, r *http.Request) {
+		name, err := st.saveMusic(r.URL.Query().Get("name"), r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		writeJSON(w, map[string]string{"name": name})
+	})
+	mux.HandleFunc("DELETE /api/music/{name}", func(w http.ResponseWriter, r *http.Request) {
+		if err := st.deleteMusic(r.PathValue("name")); err != nil {
+			http.Error(w, err.Error(), 404)
+			return
+		}
+		writeJSON(w, map[string]string{"status": "deleted"})
+	})
+
 	mux.HandleFunc("POST /api/projects/{id}/queue", func(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()
 		p, ok := st.Projects[r.PathValue("id")]
