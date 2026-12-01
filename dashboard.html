@@ -31,6 +31,14 @@
     <input type="text" id="new-title" placeholder="مثال: فيديو عن القاهرة">
   </div>
   <div class="field">
+    <label>قالب</label>
+    <select id="new-template"><option value="">الإعدادات العامة</option></select>
+  </div>
+  <div class="field">
+    <label>ستايل محفوظ</label>
+    <select id="new-preset"><option value="">بدون</option></select>
+  </div>
+  <div class="field">
     <label>السكريبت</label>
     <textarea id="new-script" placeholder="اكتب السكريبت هنا... عربي أو إنجليزي، والمخ (Gemini) هيقسمه لمشاهد ويطلع كلمات البحث"></textarea>
   </div>
@@ -47,8 +55,11 @@
   <div class="project-head">
     <h1 id="p-title"></h1>
     <span id="p-status" class="badge draft"></span>
+    <span id="p-style-name" class="muted"></span>
     <button class="btn small" id="run-btn">تشغيل</button>
     <button class="btn small secondary hidden" id="cancel-btn">إلغاء</button>
+    <select id="style-select" class="small-select" title="الستايل"></select>
+    <button class="btn small secondary" id="save-style-btn">حفظ الستايل</button>
     <button class="btn small secondary" id="rename-btn">تغيير الاسم</button>
     <button class="btn small secondary" id="delete-btn">حذف</button>
     <a class="btn small secondary hidden" id="download-link" download>تحميل الفيديو</a>
