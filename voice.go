@@ -90,7 +90,7 @@ func elevenLabsTTS(text, key, voiceID, out string) error {
 	}
 	req.Header.Set("xi-api-key", key)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpDo(req)
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func googleTTS(text, out string) error {
 			return err
 		}
 		req.Header.Set("User-Agent", "Mozilla/5.0")
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpDo(req)
 		if err != nil {
 			return err
 		}
