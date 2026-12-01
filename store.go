@@ -42,7 +42,7 @@ type Project struct {
 
 func isWorking(status string) bool {
 	switch status {
-	case "planning", "assets", "voice", "rendering":
+	case "queued", "planning", "assets", "voice", "rendering":
 		return true
 	}
 	return false
@@ -61,6 +61,7 @@ type Store struct {
 	mu       sync.Mutex
 	Settings Settings
 	Projects map[string]*Project
+	queue    chan *Project
 }
 
 func OpenStore(dir string) (*Store, error) {
@@ -89,6 +90,7 @@ func OpenStore(dir string) (*Store, error) {
 		}
 		st.Projects[p.ID] = &p
 	}
+	st.startQueue()
 	return st, nil
 }
 
