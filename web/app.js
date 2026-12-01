@@ -447,11 +447,13 @@ const BOOL_KEYS = ["use_gemini", "use_pexels", "use_pixabay", "fallback_voice",
 
 async function loadFonts() {
   const info = await api("/api/fonts");
-  const sel = $("#caption-font");
-  const keep = sel.value;
-  sel.innerHTML = `<option value="">تلقائي (حسب لغة السكريبت)</option>` +
-    info.fonts.map((f) => `<option value="${f.family}" data-file="${f.file}">${f.family}</option>`).join("");
-  sel.value = keep;
+  document.querySelectorAll(".cap-font").forEach((sel) => {
+    const keep = sel.value;
+    sel.innerHTML = `<option value="">تلقائي (حسب لغة السكريبت)</option>` +
+      info.fonts.map((f) => `<option value="${f.family}" data-file="${f.file}">${f.family}</option>`).join("");
+    sel.value = keep;
+  });
+  document.dispatchEvent(new Event("fonts-loaded"));
   $("#caption-note").textContent = info.styled_captions ? "" :
     "الـ ffmpeg عندك مفيهوش libass، فهيستخدم الكابشن الكلاسيك.";
   const rec = $("#font-recommended");
@@ -488,7 +490,7 @@ $("#font-upload").onclick = async () => {
 };
 
 $("#font-delete").onclick = async () => {
-  const o = $("#caption-font").selectedOptions[0];
+  const o = document.querySelector("#cap-group .cap-font").selectedOptions[0];
   if (!o || !o.dataset.file) return;
   await api("/api/fonts/" + encodeURIComponent(o.dataset.file), { method: "DELETE" });
   await loadFonts();
@@ -539,7 +541,7 @@ $("#save-settings").onclick = async () => {
   document.querySelectorAll("[data-set]").forEach((el) => {
     const k = el.dataset.set;
     if (el.type === "checkbox") s[k] = el.checked;
-    else if (el.type === "number") s[k] = parseFloat(el.value) || 0;
+    else if (el.type === "number" || el.type === "range") s[k] = parseFloat(el.value) || 0;
     else s[k] = el.value;
   });
   await api("/api/settings", {

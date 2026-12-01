@@ -43,7 +43,7 @@ Each stage is its own file.
 | `gemini.go` | scene planning with Gemini, or one scene per line without a key |
 | `visuals.go` | stock footage from Pexels/Pixabay, the cache, colour cards, per-scene uploads |
 | `voice.go` | narration per scene: ElevenLabs, Google TTS fallback, or timed silence |
-| `captions.go` | caption styles (classic, karaoke, word, box) and the ASS/SRT they need |
+| `captions.go` | caption styles (classic, karaoke, word, box) and the ASS builder: position, animation, colors, outline, box |
 | `srt.go` | subtitle file building |
 | `length.go` | per-scene minimum on-screen length |
 | `music.go` | background music, ducking under speech |
@@ -68,7 +68,9 @@ Each stage is its own file.
 | File | Feature |
 | --- | --- |
 | `analyze.go` | hook strength and scene split suggestions |
-| `translate.go` | translated copies of a project per language |
+| `lang.go` | narration languages and the voice chosen per language (no translation) |
+| `capcfg.go` | caption look: global fields, per-project override (`CaptionCfg`), template extras |
+| `caproutes.go` | per-project caption override routes and the still preview frame |
 | `voices.go` | ElevenLabs voice list, preview, cloning |
 | `scriptgen.go` | script generation from an idea or an article link |
 | `style.go` | templates and presets as data |

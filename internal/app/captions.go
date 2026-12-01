@@ -21,11 +21,20 @@ const (
 var hexColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // assColor converts #RRGGBB to the ASS &HAABBGGRR form.
-func assColor(hex string, def string) string {
+func assColor(hex string, def string) string { return assColorA(hex, def, 0) }
+
+// assColorA is assColor with an ASS alpha (0 = opaque, 255 = invisible).
+func assColorA(hex string, def string, alpha int) string {
 	if !hexColorRe.MatchString(hex) {
 		hex = def
 	}
-	return fmt.Sprintf("&H00%s%s%s&", strings.ToUpper(hex[5:7]), strings.ToUpper(hex[3:5]), strings.ToUpper(hex[1:3]))
+	if alpha < 0 {
+		alpha = 0
+	}
+	if alpha > 255 {
+		alpha = 255
+	}
+	return fmt.Sprintf("&H%02X%s%s%s&", alpha, strings.ToUpper(hex[5:7]), strings.ToUpper(hex[3:5]), strings.ToUpper(hex[1:3]))
 }
 
 // wordWeights estimates how long each word takes to say: its length plus a
@@ -94,6 +103,56 @@ type capOpts struct {
 	Size      int
 	Color     string
 	Highlight string
+
+	// Set by capOptsOf. Without Configured the old defaults apply.
+	Configured   bool
+	OutlineColor string
+	OutlineWidth int
+	BoxColor     string
+	BoxOpacity   int // 0-100
+	Position     string
+	Animation    string
+	Uppercase    bool
+	Bold         bool
+}
+
+// anim resolves "auto" (word style pops, the rest stay still).
+func (o capOpts) anim() string {
+	switch o.Animation {
+	case "none", "pop", "fade", "slide":
+		return o.Animation
+	}
+	if o.Style == capWord {
+		return "pop"
+	}
+	return "none"
+}
+
+// placement gives the ASS alignment and the anchor point of the caption block.
+func (o capOpts) placement() (an int, x, y int) {
+	marginV := int(float64(o.H) * 0.10)
+	x = o.W / 2
+	switch o.Position {
+	case "top":
+		return 8, x, marginV
+	case "middle":
+		return 5, x, o.H / 2
+	}
+	return 2, x, o.H - marginV
+}
+
+// animTag is the override block that animates one caption event in.
+func (o capOpts) animTag() string {
+	an, x, y := o.placement()
+	switch o.anim() {
+	case "pop":
+		return fmt.Sprintf("{\\an%d\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)}", an)
+	case "fade":
+		return fmt.Sprintf("{\\an%d\\fad(150,100)}", an)
+	case "slide":
+		return fmt.Sprintf("{\\an%d\\move(%d,%d,%d,%d,0,160)\\fad(120,0)}", an, x, y+int(float64(o.H)*0.03), x, y)
+	}
+	return fmt.Sprintf("{\\an%d}", an)
 }
 
 // speechSpan is when a scene's narration is audible on the final timeline.
@@ -112,6 +171,10 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 		size = int(float64(o.H) * 0.055)
 	}
 	marginV := int(float64(o.H) * 0.10)
+	if !o.Configured {
+		o.OutlineColor, o.OutlineWidth, o.BoxColor, o.BoxOpacity, o.Bold = "#000000", 3, "#000000", 60, true
+	}
+	an, _, _ := o.placement()
 	perPage := 6
 	switch {
 	case o.H > o.W:
@@ -119,9 +182,19 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 	case o.H == o.W:
 		perPage = 4
 	}
-	border, shadow, backColor, borderStyle := 3, 0, "&H00000000&", 1
+	border, shadow, borderStyle := o.OutlineWidth, 0, 1
+	outline := assColor(o.OutlineColor, "#000000")
+	backColor := "&H00000000&"
 	if o.Style == capBox {
-		borderStyle, border, shadow, backColor = 3, 14, 0, "&H99000000&"
+		// libass paints the opaque box with OutlineColour; the border width is the padding
+		alpha := 255 - o.BoxOpacity*255/100
+		borderStyle, border = 3, 14
+		outline = assColorA(o.BoxColor, "#000000", alpha)
+		backColor = outline
+	}
+	bold := 0
+	if o.Bold {
+		bold = -1
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n", o.W, o.H)
@@ -133,8 +206,15 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 	if o.Style == capKaraoke {
 		primary, secondary = hl, base
 	}
-	fmt.Fprintf(&sb, "Style: Default,%s,%d,%s,%s,&H00000000&,%s,-1,0,0,0,100,100,0,0,%d,%d,%d,2,40,40,%d,1\n\n",
-		o.Font, size, primary, secondary, backColor, borderStyle, border, shadow, marginV)
+	fmt.Fprintf(&sb, "Style: Default,%s,%d,%s,%s,%s,%s,%d,0,0,0,100,100,0,0,%d,%d,%d,%d,40,40,%d,1\n\n",
+		o.Font, size, primary, secondary, outline, backColor, bold, borderStyle, border, shadow, an, marginV)
+	tag := o.animTag()
+	fix := func(w string) string {
+		if o.Uppercase {
+			w = strings.ToUpper(w)
+		}
+		return assText(w)
+	}
 	sb.WriteString("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
 	for i, sc := range scenes {
 		words := strings.Fields(sc.Text)
@@ -145,13 +225,13 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 		wd := wordDurations(words, t1-t0)
 		switch o.Style {
 		case capBox:
-			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s\n", assTime(t0), assTime(t1+0.2), assText(strings.Join(words, " ")))
+			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), tag, fix(strings.Join(words, " ")))
 		case capWord:
 			t := t0
 			for k, w := range words {
 				end := t + wd[k]
-				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,{\\an2\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)}%s\n",
-					assTime(t), assTime(end), assText(w))
+				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
+					assTime(t), assTime(end), tag, fix(w))
 				t = end
 			}
 		default: // karaoke
@@ -165,11 +245,11 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 					if cs < 1 {
 						cs = 1
 					}
-					fmt.Fprintf(&line, "{\\k%d}%s ", cs, assText(w))
+					fmt.Fprintf(&line, "{\\k%d}%s ", cs, fix(w))
 					t += wd[k]
 					k++
 				}
-				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s\n", assTime(start), assTime(t), strings.TrimSpace(line.String()))
+				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s\n", assTime(start), assTime(t), tag+strings.TrimSpace(line.String()))
 			}
 		}
 	}

@@ -14,22 +14,23 @@ import (
 // preset can carry: format, transitions, captions, sound and voice. API keys,
 // sources and the performance profile stay global.
 type Style struct {
-	Orientation        string  `json:"orientation"`
-	Transition         string  `json:"transition"`
-	TransitionDuration float64 `json:"transition_duration"`
-	SfxEnabled         bool    `json:"sfx_enabled"`
-	SfxVolume          float64 `json:"sfx_volume"`
-	CaptionsEnabled    bool    `json:"captions_enabled"`
-	CaptionFontSize    int     `json:"caption_font_size"`
-	CaptionStyle       string  `json:"caption_style"`
-	CaptionColor       string  `json:"caption_color"`
-	CaptionHighlight   string  `json:"caption_highlight"`
-	CaptionFont        string  `json:"caption_font"`
-	MusicTrack         string  `json:"music_track"`
-	MusicVolume        float64 `json:"music_volume"`
-	MusicDuck          bool    `json:"music_duck"`
-	DuckPreset         string  `json:"duck_preset"`
-	ElevenLabsVoiceID  string  `json:"elevenlabs_voice_id"`
+	Orientation        string        `json:"orientation"`
+	Transition         string        `json:"transition"`
+	TransitionDuration float64       `json:"transition_duration"`
+	SfxEnabled         bool          `json:"sfx_enabled"`
+	SfxVolume          float64       `json:"sfx_volume"`
+	CaptionsEnabled    bool          `json:"captions_enabled"`
+	CaptionFontSize    int           `json:"caption_font_size"`
+	CaptionStyle       string        `json:"caption_style"`
+	CaptionColor       string        `json:"caption_color"`
+	CaptionHighlight   string        `json:"caption_highlight"`
+	CaptionFont        string        `json:"caption_font"`
+	CaptionExtra       *CaptionExtra `json:"caption_extra,omitempty"` // outline, box, position, animation; nil = global
+	MusicTrack         string        `json:"music_track"`
+	MusicVolume        float64       `json:"music_volume"`
+	MusicDuck          bool          `json:"music_duck"`
+	DuckPreset         string        `json:"duck_preset"`
+	ElevenLabsVoiceID  string        `json:"elevenlabs_voice_id"`
 }
 
 // styleOf captures the style part of a Settings value.
@@ -39,7 +40,8 @@ func styleOf(s Settings) Style {
 		SfxEnabled: s.SfxEnabled, SfxVolume: s.SfxVolume,
 		CaptionsEnabled: s.CaptionsEnabled, CaptionFontSize: s.CaptionFontSize,
 		CaptionStyle: s.CaptionStyle, CaptionColor: s.CaptionColor, CaptionHighlight: s.CaptionHighlight, CaptionFont: s.CaptionFont,
-		MusicTrack: s.MusicTrack, MusicVolume: s.MusicVolume, MusicDuck: s.MusicDuck, DuckPreset: s.DuckPreset,
+		CaptionExtra: extraOf(s),
+		MusicTrack:   s.MusicTrack, MusicVolume: s.MusicVolume, MusicDuck: s.MusicDuck, DuckPreset: s.DuckPreset,
 		ElevenLabsVoiceID: s.ElevenLabsVoiceID,
 	}
 }
@@ -52,6 +54,9 @@ func (st Style) apply(s Settings) Settings {
 	s.CaptionsEnabled, s.CaptionFontSize = st.CaptionsEnabled, st.CaptionFontSize
 	if st.CaptionStyle != "" { // styles saved before caption options existed keep the global look
 		s.CaptionStyle, s.CaptionColor, s.CaptionHighlight, s.CaptionFont = st.CaptionStyle, st.CaptionColor, st.CaptionHighlight, st.CaptionFont
+	}
+	if st.CaptionExtra != nil {
+		st.CaptionExtra.apply(&s)
 	}
 	s.MusicVolume, s.MusicDuck, s.DuckPreset = st.MusicVolume, st.MusicDuck, st.DuckPreset
 	if st.MusicTrack != "" {
@@ -108,9 +113,16 @@ func (st *Store) effective(p *Project) Settings {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if p.Style == nil {
+		if p.Captions != nil {
+			return p.Captions.apply(st.Settings)
+		}
 		return st.Settings
 	}
-	return p.Style.apply(st.Settings)
+	s := p.Style.apply(st.Settings)
+	if p.Captions != nil {
+		s = p.Captions.apply(s)
+	}
+	return s
 }
 
 // ---- saved presets (data/presets.json) ----

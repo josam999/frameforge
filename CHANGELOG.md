@@ -25,5 +25,6 @@ PRs are stacked. Merge in order, 1 to 23.
 21. Per-video report: duration, services used, rough cost per service
 22. Full dashboard redesign: design system (tokens, type scale, spacing, icons), cleaner project/scene/settings pages, loading skeletons, empty states, collapsible log, RTL-safe layout, phone layout
 23. Repo restructure: cmd/frameforge entry point, internal/app, internal/ffx, web/ for dashboard assets, docs/ARCHITECTURE.md, README layout section (no behaviour change)
+24. Translation removed (endpoint, UI, free-translate and Gemini paths). Captions are now the main feature: a Caption settings section in the dashboard (font, size, colors, outline, box, position, animation, bold, uppercase), per-video override on the project page, live preview plus a real ffmpeg preview frame, three more recommended fonts
 
 All API keys are entered in the Settings page and stored in data/settings.json (0600).

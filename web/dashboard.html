@@ -140,7 +140,7 @@
     <div class="sep"></div>
     <div class="group">
       <a class="btn small secondary hidden" id="download-link" download><svg class="ic ic-sm"><use href="#i-download"/></svg> الفيديو</a>
-      <a class="btn small secondary hidden" id="srt-link" download><svg class="ic ic-sm"><use href="#i-captions"/></svg> الترجمة</a>
+      <a class="btn small secondary hidden" id="srt-link" download><svg class="ic ic-sm"><use href="#i-captions"/></svg> SRT</a>
       <button class="btn small secondary" id="yt-pub-btn"><svg class="ic ic-sm"><use href="#i-upload"/></svg> YouTube</button>
       <button class="btn small secondary" id="tt-pub-btn"><svg class="ic ic-sm"><use href="#i-send"/></svg> تيك توك</button>
     </div>
@@ -152,6 +152,11 @@
       <button class="btn small secondary icon-only" id="delete-btn" title="حذف"><svg class="ic ic-sm"><use href="#i-trash"/></svg></button>
     </div>
   </div>
+
+  <details id="p-cap-wrap" class="logwrap">
+    <summary><svg class="ic ic-sm"><use href="#i-captions"/></svg> الكابشن <span id="p-cap-state" class="muted"></span></summary>
+    <div id="p-cap-body" class="panel"></div>
+  </details>
 
   <details id="p-log-wrap" class="logwrap hidden">
     <summary><svg class="ic ic-sm"><use href="#i-captions"/></svg> السجل</summary>
@@ -171,6 +176,67 @@
       <h1>الإعدادات</h1>
       <div class="sub">المفاتيح والمصادر والمونتاج. المفاتيح بتتخزن على جهازك بس.</div>
     </div>
+  </div>
+
+  <div class="settings-group" id="cap-group">
+    <h2><svg class="ic ic-sm"><use href="#i-captions"/></svg> إعدادات الكابشن</h2>
+    <p class="muted">الشكل ده بيتطبق على كل الفيديوهات. وتقدر تخصص كابشن مختلف لكل فيديو من صفحة المشروع.</p>
+    <div class="switchrow"><div>كابشنز على الفيديو</div>
+      <label class="switch"><input type="checkbox" data-set="captions_enabled"><span class="slider"></span></label></div>
+    <div id="cap-controls">
+      <div class="grid2">
+        <div class="field"><label>شكل الكابشن</label>
+          <select data-set="caption_style">
+            <option value="karaoke">كلمة بكلمة (تظليل الكلمة المنطوقة)</option>
+            <option value="word">كلمة واحدة في الشاشة</option>
+            <option value="box">جملة كاملة على صندوق</option>
+            <option value="classic">كلاسيك (نص ثابت)</option>
+          </select></div>
+        <div class="field"><label>الحركة</label>
+          <select data-set="caption_animation">
+            <option value="auto">تلقائي (حسب الشكل)</option>
+            <option value="none">بدون</option>
+            <option value="pop">بوب</option>
+            <option value="fade">ظهور تدريجي</option>
+            <option value="slide">انزلاق لفوق</option>
+          </select></div>
+        <div class="field"><label>مكان الكابشن</label>
+          <select data-set="caption_position">
+            <option value="bottom">تحت</option>
+            <option value="middle">في النص</option>
+            <option value="top">فوق</option>
+          </select></div>
+        <div class="field"><label>الخط</label>
+          <select data-set="caption_font" class="cap-font"></select></div>
+        <div class="field"><label>حجم الخط (0 = تلقائي)</label>
+          <input type="number" min="0" max="200" data-set="caption_font_size"></div>
+        <div class="field"><label>سمك الحدود حوالين الحروف</label>
+          <input type="range" min="0" max="12" step="1" data-set="caption_outline_width"></div>
+        <div class="field"><label>لون الكابشن</label>
+          <input type="color" data-set="caption_color"></div>
+        <div class="field"><label>لون الكلمة المظللة</label>
+          <input type="color" data-set="caption_highlight"></div>
+        <div class="field"><label>لون الحدود</label>
+          <input type="color" data-set="caption_outline_color"></div>
+        <div class="field"><label>لون الصندوق (شكل الصندوق)</label>
+          <input type="color" data-set="caption_box_color"></div>
+        <div class="field"><label>شفافية الصندوق (0 شفاف، 100 غامق)</label>
+          <input type="range" min="0" max="100" step="5" data-set="caption_box_opacity"></div>
+      </div>
+      <div class="switchrow"><div>خط عريض</div>
+        <label class="switch"><input type="checkbox" data-set="caption_bold"><span class="slider"></span></label></div>
+      <div class="switchrow"><div>حروف كبيرة (للإنجليزي)</div>
+        <label class="switch"><input type="checkbox" data-set="caption_uppercase"><span class="slider"></span></label></div>
+    </div>
+    <div class="field" id="cap-font-tools"><label>إدارة الخطوط</label>
+      <div class="row">
+        <input type="file" id="font-file" accept=".ttf,.otf">
+        <button class="btn small secondary" id="font-upload">رفع خط</button>
+        <button class="btn small secondary" id="font-delete">حذف المختار</button>
+      </div>
+      <div class="row" id="font-recommended" style="margin-top:8px"></div>
+      <div id="caption-note" class="muted"></div></div>
+    <div id="cap-preview-slot"></div>
   </div>
 
   <div class="settings-group">
@@ -223,35 +289,9 @@
           <option value="horizontal">أفقي (يوتيوب)</option>
           <option value="square">مربع</option>
         </select></div>
-      <div class="field"><label>حجم خط الكابشن (0 = تلقائي)</label>
-        <input type="number" min="0" data-set="caption_font_size"></div>
     </div>
     <div class="switchrow"><div>مؤثر صوتي (whoosh) على كل انتقال</div>
       <label class="switch"><input type="checkbox" data-set="sfx_enabled"><span class="slider"></span></label></div>
-    <div class="switchrow"><div>كابشنز على الفيديو</div>
-      <label class="switch"><input type="checkbox" data-set="captions_enabled"><span class="slider"></span></label></div>
-    <div class="field"><label>شكل الكابشن</label>
-      <select data-set="caption_style">
-        <option value="karaoke">كلمة بكلمة (تظليل الكلمة المنطوقة)</option>
-        <option value="word">كلمة واحدة في الشاشة (بوب)</option>
-        <option value="box">جملة كاملة على صندوق غامق</option>
-        <option value="classic">كلاسيك (نص ثابت)</option>
-      </select>
-      <div id="caption-note" class="muted"></div></div>
-    <div class="grid2">
-      <div class="field"><label>لون الكابشن</label>
-        <input type="color" data-set="caption_color"></div>
-      <div class="field"><label>لون الكلمة المظللة</label>
-        <input type="color" data-set="caption_highlight"></div>
-    </div>
-    <div class="field"><label>الخط</label>
-      <select data-set="caption_font" id="caption-font"></select>
-      <div class="row">
-        <input type="file" id="font-file" accept=".ttf,.otf">
-        <button class="btn small secondary" id="font-upload">رفع خط</button>
-        <button class="btn small secondary" id="font-delete">حذف المختار</button>
-      </div>
-      <div class="row" id="font-recommended" style="margin-top:8px"></div></div>
     <div class="field"><label>ملف موسيقى الخلفية (مسار على الجهاز)</label>
       <input type="text" data-set="music_path" placeholder="/path/to/music.mp3"></div>
     <div class="field"><label>مكتبة الموسيقى (ارفع ملف صوت، واختار منها)</label>
