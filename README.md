@@ -33,19 +33,44 @@ Two ways. Pick one.
 
 ### A. On the phone itself (Android, Termux)
 
-1. Install Termux from F-Droid.
-2. In Termux:
+Install Termux from F-Droid (the Play Store version is outdated and breaks package installs). Then open Termux and run these steps in order.
+
+1. Update Termux first. Skipping this is the usual cause of the ffmpeg "link error":
    ```
-   pkg update && pkg install golang ffmpeg git
-   git clone https://github.com/josam999/frameforge.git
-   cd frameforge
+   pkg update && pkg upgrade -y
+   ```
+   If it asks a question about config files, press Enter to keep the default.
+2. Install the tools:
+   ```
+   pkg install -y golang ffmpeg unzip
+   ```
+3. Give Termux access to your phone storage (tap Allow when asked):
+   ```
+   termux-setup-storage
+   ```
+4. Get the code. This repository is private, so `git clone` asks for a password and GitHub rejects your normal password. Use the ZIP instead:
+   - In the phone browser, sign in to GitHub and open https://github.com/josam999/frameforge
+   - Tap **Code** > **Download ZIP** (on a phone, if you do not see it, switch the browser to "Desktop site").
+   - Back in Termux:
+     ```
+     cp ~/storage/downloads/frameforge-main.zip ~/
+     unzip -o ~/frameforge-main.zip
+     cd ~/frameforge-main
+     ```
+   If the file has another name (for example `frameforge-main (1).zip`), run `ls ~/storage/downloads` and use that name.
+5. Build and run:
+   ```
    go build -o frameforge ./cmd/frameforge
    ./frameforge
    ```
-3. Open `http://127.0.0.1:8080` in the phone browser.
-4. In Settings > Performance choose **phone** (480p, 20 fps, light on memory).
+6. Open `http://127.0.0.1:8080` in the phone browser.
+7. In Settings > Performance choose **phone** (480p, 20 fps, light on memory).
 
 Tip: run `termux-wake-lock` so Android does not stop a long render when the screen turns off.
+
+Alternative to the ZIP: `git clone` works if you use a GitHub personal access token as the password (GitHub > Settings > Developer settings > Fine-grained tokens, read access to Contents for this repository). Type it only in Termux, never share it in chat. To update later, download the ZIP again.
+
+Untested: these Termux steps were written from the project's flags and Termux's standard commands and have not been run on a real phone by the author of this PR. The first build downloads nothing (no external Go modules) but can take a few minutes on a phone. If a step fails, the error text of that step is what to look at.
 
 ### B. On a computer, use it from the phone or any other device
 
