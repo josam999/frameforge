@@ -20,6 +20,10 @@ type Style struct {
 	SfxVolume          float64 `json:"sfx_volume"`
 	CaptionsEnabled    bool    `json:"captions_enabled"`
 	CaptionFontSize    int     `json:"caption_font_size"`
+	CaptionStyle       string  `json:"caption_style"`
+	CaptionColor       string  `json:"caption_color"`
+	CaptionHighlight   string  `json:"caption_highlight"`
+	CaptionFont        string  `json:"caption_font"`
 	MusicTrack         string  `json:"music_track"`
 	MusicVolume        float64 `json:"music_volume"`
 	MusicDuck          bool    `json:"music_duck"`
@@ -33,6 +37,7 @@ func styleOf(s Settings) Style {
 		Orientation: s.Orientation, Transition: s.Transition, TransitionDuration: s.TransitionDuration,
 		SfxEnabled: s.SfxEnabled, SfxVolume: s.SfxVolume,
 		CaptionsEnabled: s.CaptionsEnabled, CaptionFontSize: s.CaptionFontSize,
+		CaptionStyle: s.CaptionStyle, CaptionColor: s.CaptionColor, CaptionHighlight: s.CaptionHighlight, CaptionFont: s.CaptionFont,
 		MusicTrack: s.MusicTrack, MusicVolume: s.MusicVolume, MusicDuck: s.MusicDuck, DuckPreset: s.DuckPreset,
 		ElevenLabsVoiceID: s.ElevenLabsVoiceID,
 	}
@@ -44,6 +49,9 @@ func (st Style) apply(s Settings) Settings {
 	s.Orientation, s.Transition, s.TransitionDuration = st.Orientation, st.Transition, st.TransitionDuration
 	s.SfxEnabled, s.SfxVolume = st.SfxEnabled, st.SfxVolume
 	s.CaptionsEnabled, s.CaptionFontSize = st.CaptionsEnabled, st.CaptionFontSize
+	if st.CaptionStyle != "" { // styles saved before caption options existed keep the global look
+		s.CaptionStyle, s.CaptionColor, s.CaptionHighlight, s.CaptionFont = st.CaptionStyle, st.CaptionColor, st.CaptionHighlight, st.CaptionFont
+	}
 	s.MusicVolume, s.MusicDuck, s.DuckPreset = st.MusicVolume, st.MusicDuck, st.DuckPreset
 	if st.MusicTrack != "" {
 		s.MusicTrack, s.MusicPath = st.MusicTrack, ""
@@ -67,19 +75,19 @@ func builtinTemplates() []Template {
 	return []Template{
 		{"reels", "ريلز / تيك توك", "طولي 9:16، انتقالات سريعة، كابشن، صوت مؤثرات",
 			Style{Orientation: "vertical", Transition: "slideup", TransitionDuration: 0.4,
-				SfxEnabled: true, SfxVolume: 0.6, CaptionsEnabled: true,
+				SfxEnabled: true, SfxVolume: 0.6, CaptionsEnabled: true, CaptionStyle: capWord, CaptionColor: "#FFFFFF", CaptionHighlight: "#FFD400",
 				MusicVolume: 0.2, MusicDuck: true, DuckPreset: "medium"}},
 		{"shorts", "يوتيوب شورتس", "طولي 9:16، انتقالات ناعمة، كابشن، موسيقى هادية",
 			Style{Orientation: "vertical", Transition: "smoothleft", TransitionDuration: 0.5,
-				SfxEnabled: true, SfxVolume: 0.4, CaptionsEnabled: true,
+				SfxEnabled: true, SfxVolume: 0.4, CaptionsEnabled: true, CaptionStyle: capKaraoke, CaptionColor: "#FFFFFF", CaptionHighlight: "#00E5A0",
 				MusicVolume: 0.15, MusicDuck: true, DuckPreset: "medium"}},
 		{"explainer", "فيديو شرح (يوتيوب)", "أفقي 16:9، انتقالات هادية، موسيقى خفيفة تحت الصوت",
 			Style{Orientation: "horizontal", Transition: "fade", TransitionDuration: 0.8,
-				SfxEnabled: false, SfxVolume: 0.3, CaptionsEnabled: true,
+				SfxEnabled: false, SfxVolume: 0.3, CaptionsEnabled: true, CaptionStyle: capBox, CaptionColor: "#FFFFFF", CaptionHighlight: "#FFD400",
 				MusicVolume: 0.12, MusicDuck: true, DuckPreset: "strong"}},
 		{"square", "مربع (إنستجرام)", "مربع 1:1، انتقالات ديسولف",
 			Style{Orientation: "square", Transition: "dissolve", TransitionDuration: 0.5,
-				SfxEnabled: true, SfxVolume: 0.4, CaptionsEnabled: true,
+				SfxEnabled: true, SfxVolume: 0.4, CaptionsEnabled: true, CaptionStyle: capKaraoke, CaptionColor: "#FFFFFF", CaptionHighlight: "#FFD400",
 				MusicVolume: 0.18, MusicDuck: true, DuckPreset: "light"}},
 	}
 }
