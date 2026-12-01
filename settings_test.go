@@ -22,3 +22,18 @@ func TestNormalize(t *testing.T) {
 		t.Fatalf("not normalized: %+v", s)
 	}
 }
+
+func TestPhoneProfile(t *testing.T) {
+	s := defaultSettings()
+	s.PerformanceProfile = "phone"
+	if w, h := s.frameSize(); w != 480 || h != 854 {
+		t.Fatalf("%d %d", w, h)
+	}
+	if s.perf().threads != 2 || s.perf().preset != "ultrafast" {
+		t.Fatal("phone profile must cap threads")
+	}
+	s.normalize()
+	if s.PerformanceProfile != "phone" {
+		t.Fatal("phone must survive normalize")
+	}
+}
