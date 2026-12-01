@@ -133,6 +133,26 @@
       <label class="switch"><input type="checkbox" data-set="sfx_enabled"><span class="slider"></span></label></div>
     <div class="switchrow"><div>كابشنز على الفيديو</div>
       <label class="switch"><input type="checkbox" data-set="captions_enabled"><span class="slider"></span></label></div>
+    <div class="field"><label>شكل الكابشن</label>
+      <select data-set="caption_style">
+        <option value="karaoke">كلمة بكلمة (تظليل الكلمة المنطوقة)</option>
+        <option value="word">كلمة واحدة في الشاشة (بوب)</option>
+        <option value="box">جملة كاملة على صندوق غامق</option>
+        <option value="classic">كلاسيك (نص ثابت)</option>
+      </select>
+      <div id="caption-note" class="muted"></div></div>
+    <div class="field"><label>لون الكابشن</label>
+      <input type="color" data-set="caption_color"></div>
+    <div class="field"><label>لون الكلمة المظللة</label>
+      <input type="color" data-set="caption_highlight"></div>
+    <div class="field"><label>الخط</label>
+      <select data-set="caption_font" id="caption-font"></select>
+      <div class="row">
+        <input type="file" id="font-file" accept=".ttf,.otf">
+        <button class="btn small secondary" id="font-upload">رفع خط</button>
+        <button class="btn small secondary" id="font-delete">حذف المختار</button>
+      </div>
+      <div class="row" id="font-recommended"></div></div>
     <div class="field"><label>ملف موسيقى الخلفية (مسار على الجهاز)</label>
       <input type="text" data-set="music_path" placeholder="/path/to/music.mp3"></div>
     <div class="field"><label>مكتبة الموسيقى (ارفع ملف صوت، واختار منها)</label>
