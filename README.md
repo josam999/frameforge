@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="FrameForge" width="420">
+</p>
+
 # FrameForge
 
 Turn a script (or just an idea) into a finished short video on your own machine or phone. One Go binary, no database, ffmpeg does the rendering. The dashboard is Arabic (RTL).
@@ -22,6 +26,37 @@ go build -o frameforge ./cmd/frameforge
 Or without building: `go run ./cmd/frameforge`.
 
 On start it checks that ffmpeg and ffprobe work and says so if not.
+
+## Run it on your phone or another device
+
+Two ways. Pick one.
+
+### A. On the phone itself (Android, Termux)
+
+1. Install Termux from F-Droid.
+2. In Termux:
+   ```
+   pkg update && pkg install golang ffmpeg git
+   git clone https://github.com/josam999/frameforge.git
+   cd frameforge
+   go build -o frameforge ./cmd/frameforge
+   ./frameforge
+   ```
+3. Open `http://127.0.0.1:8080` in the phone browser.
+4. In Settings > Performance choose **phone** (480p, 20 fps, light on memory).
+
+Tip: run `termux-wake-lock` so Android does not stop a long render when the screen turns off.
+
+### B. On a computer, use it from the phone or any other device
+
+1. Start it so it listens on your network:
+   ```
+   ./frameforge -addr 0.0.0.0:8080
+   ```
+2. Find the computer's local IP (for example `192.168.1.20`).
+3. On the phone or tablet (same Wi-Fi), open `http://192.168.1.20:8080`.
+
+Only do this on a network you trust. The dashboard has no login, and anyone who can reach the port can use your saved API keys.
 
 ## Project layout
 
