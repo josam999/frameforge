@@ -374,6 +374,34 @@ async function showPreview(btn, path) {
 }
 $("#preview-btn").onclick = (ev) => { if (currentProject) showPreview(ev.target, `/api/projects/${currentProject.id}/preview`); };
 
+async function loadPublishInfo() {
+  try {
+    const s = await api("/api/publish/status");
+    const f = (n, v) => `${n}: ${v.connected ? "متصل ✓" : v.configured ? "جاهز للربط" : "مش مضبوط"}`;
+    $("#publish-info").textContent = `${f("YouTube", s.youtube)} | ${f("TikTok", s.tiktok)}` +
+      ` | Redirect URI لـ YouTube: ${s.youtube.redirect_uri} | لـ TikTok: ${s.tiktok.redirect_uri}`;
+  } catch (e) { /* settings page still works without it */ }
+}
+async function publish(btn, provider) {
+  if (!currentProject) return;
+  if (currentProject.status !== "done") { toast("اعمل الفيديو الأول"); return; }
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "بيرفع...";
+  try {
+    const r = await api(`/api/projects/${currentProject.id}/publish/${provider}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: currentProject.title, privacy: "private" }),
+    });
+    toast(r.url ? "اترفع (خاص): " + r.url : r.note);
+    openProject(currentProject.id);
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
+$("#yt-pub-btn").onclick = (ev) => publish(ev.target, "youtube");
+$("#tt-pub-btn").onclick = (ev) => publish(ev.target, "tiktok");
+loadPublishInfo();
+
 $("#run-btn").onclick = async () => {
   if (!currentProject) return;
   await api(`/api/projects/${currentProject.id}/run`, { method: "POST" });
