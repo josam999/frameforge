@@ -1,0 +1,19 @@
+# Changelog
+
+PRs are stacked. Merge in order, 1 to 13.
+
+1. SRT export, per-scene ElevenLabs voice, re-run keeps scenes
+2. Batch queue and worker
+3. Per-scene minimum on-screen length
+4. Music library, ducking presets
+5. Robustness: ffmpeg timeouts and stderr tail, HTTP retries, startup checks, faststart
+6. Manage projects and scenes (rename, delete, cancel, edit, add, move), masked keys, atomic writes
+7. Video templates and saved style presets
+8. Animated captions (karaoke, word, box), Arabic fonts
+9. Use your own video or image per scene
+10. Script generation from an idea or a link
+11. Fast low-res preview (scene or whole video)
+12. Direct upload to YouTube and TikTok (needs OAuth keys in Settings)
+13. UI polish: stage progress bar, clearer error box, this changelog
+
+All API keys are entered in the Settings page and stored in data/settings.json (0600).
