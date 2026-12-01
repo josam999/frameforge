@@ -228,6 +228,37 @@ func NewServer(st *Store) http.Handler {
 		writeJSON(w, map[string]string{"status": "saved"})
 	})
 
+	mux.HandleFunc("POST /api/projects/{id}/queue", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		st.mu.Unlock()
+		if !ok {
+			http.Error(w, "not found", 404)
+			return
+		}
+		if err := st.enqueue(p); err != nil {
+			http.Error(w, err.Error(), 409)
+			return
+		}
+		writeJSON(w, map[string]string{"status": "queued"})
+	})
+
+	mux.HandleFunc("POST /api/batch", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Items []batchItem `json:"items"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in.Items) == 0 {
+			http.Error(w, "items required", 400)
+			return
+		}
+		ids, err := st.enqueueBatch(in.Items)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		writeJSON(w, map[string]interface{}{"queued": ids})
+	})
+
 	mux.HandleFunc("GET /files/{id}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		name := path.Base(r.PathValue("name")) // no traversal
 		st.mu.Lock()
