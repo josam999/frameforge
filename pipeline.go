@@ -170,7 +170,7 @@ func wrapText(s string, width int) string {
 // sceneClip renders one scene's visual track, trimming the interesting part
 // of stock footage (middle segment) to the narration length.
 func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string, error) {
-	s := st.Settings
+	s := st.effective(p)
 	w, h := s.frameSize()
 	pf := s.perf()
 
@@ -223,7 +223,7 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string,
 // render joins the scene clips with xfade transitions and mixes narration,
 // whoosh hits and optional music (with ducking), loudness-normalized.
 func (st *Store) render(p *Project) (string, error) {
-	s := st.Settings
+	s := st.effective(p)
 	transition := s.Transition
 	if !transitions[transition] {
 		transition = "fade"
@@ -281,7 +281,7 @@ func (st *Store) render(p *Project) (string, error) {
 			args = append(args, "-i", wsh)
 		}
 	}
-	musicFile := st.musicFile()
+	musicFile := st.musicFile(s)
 	if musicFile != "" {
 		musicIdx = 2*n + 1
 		if whooshPath == "" {
