@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var transitions = map[string]bool{
@@ -17,10 +19,27 @@ var transitions = map[string]bool{
 	"smoothleft": true, "smoothright": true,
 }
 
+// runTimeout stops a stuck ffmpeg so a project cannot hang forever.
+const runTimeout = 20 * time.Minute
+
+// run executes a command and, on failure, returns an error that carries the
+// last lines of its stderr so the dashboard log shows the real reason.
 func run(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
-	cmd.Stderr = nil // keep the dashboard log clean; errors surface via exit code
-	return cmd.Run()
+	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	var tb tailBuffer
+	cmd.Stderr = &tb
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("%s timed out after %s", name, runTimeout)
+		}
+		if msg := tb.lastLines(3); msg != "" {
+			return fmt.Errorf("%s: %w (%s)", name, err, msg)
+		}
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
 }
 
 func probeDuration(path string) (float64, error) {
@@ -327,6 +346,7 @@ func (st *Store) render(p *Project) (string, error) {
 		"-map", vmap, "-map", "[aout]",
 		"-c:v", "libx264", "-preset", pf.preset, "-crf", strconv.Itoa(pf.crf),
 		"-c:a", "aac", "-b:a", "160k",
+		"-movflags", "+faststart",
 		"-t", fmt.Sprintf("%.3f", total), outPath)
 	if err := run("ffmpeg", args...); err != nil {
 		return "", err
