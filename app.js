@@ -202,7 +202,37 @@ $("#run-btn").onclick = async () => {
 const BOOL_KEYS = ["use_gemini", "use_pexels", "use_pixabay", "fallback_voice",
   "cache_enabled", "sfx_enabled", "captions_enabled", "music_duck"];
 
+async function loadMusic() {
+  const sel = $("#music-track");
+  const names = await api("/api/music");
+  sel.innerHTML = "";
+  [["", "بدون موسيقى"], ...names.map((n) => [n, n])].forEach(([v, t]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = t;
+    sel.appendChild(o);
+  });
+}
+
+$("#music-upload").onclick = async () => {
+  const f = $("#music-file").files[0];
+  if (!f) { toast("اختار ملف الأول"); return; }
+  try {
+    const r = await api("/api/music?name=" + encodeURIComponent(f.name), { method: "POST", body: f });
+    await loadMusic();
+    $("#music-track").value = r.name;
+    toast("اترفع، دوس حفظ الإعدادات");
+  } catch (e) { toast(e.message); }
+};
+
+$("#music-delete").onclick = async () => {
+  const n = $("#music-track").value;
+  if (!n) return;
+  await api("/api/music/" + encodeURIComponent(n), { method: "DELETE" });
+  await loadMusic();
+};
+
 async function loadSettings() {
+  await loadMusic();
   const s = await api("/api/settings");
   document.querySelectorAll("[data-set]").forEach((el) => {
     const k = el.dataset.set;
