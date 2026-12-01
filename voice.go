@@ -84,7 +84,7 @@ func elevenLabsTTS(text, key, voiceID, out string) error {
 		"model_id": "eleven_multilingual_v2",
 	})
 	req, err := http.NewRequest("POST",
-		"https://api.elevenlabs.io/v1/text-to-speech/"+voiceID, bytes.NewReader(body))
+		elBase+"/text-to-speech/"+voiceID, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
