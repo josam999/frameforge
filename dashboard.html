@@ -70,6 +70,8 @@
     <button class="btn small" id="run-btn">تشغيل</button>
     <button class="btn small secondary hidden" id="cancel-btn">إلغاء</button>
     <button class="btn small secondary" id="preview-btn">معاينة سريعة</button>
+    <button class="btn small secondary" id="yt-pub-btn">رفع على YouTube</button>
+    <button class="btn small secondary" id="tt-pub-btn">إرسال لتيك توك</button>
     <select id="style-select" class="small-select" title="الستايل"></select>
     <button class="btn small secondary" id="save-style-btn">حفظ الستايل</button>
     <button class="btn small secondary" id="rename-btn">تغيير الاسم</button>
@@ -192,6 +194,21 @@
         <option value="low">جهاز ضعيف (أسرع، جودة أخف، 720p)</option>
         <option value="high">جهاز قوي (أعلى جودة، 1080p)</option>
       </select></div>
+  </div>
+
+  <div class="settings-group">
+    <h2>النشر المباشر (اختياري)</h2>
+    <p class="muted">اعمل تطبيق OAuth في Google Cloud (YouTube Data API v3) أو TikTok for Developers، وحط في خانة Redirect URI العنوان اللي ظاهر تحت، بعدين اضغط ربط.</p>
+    <div class="field"><label>YouTube Client ID</label><input type="text" data-set="youtube_client_id"></div>
+    <div class="field"><label>YouTube Client Secret</label><input type="password" data-set="youtube_client_secret"></div>
+    <div class="field"><label>TikTok Client Key</label><input type="text" data-set="tiktok_client_key"></div>
+    <div class="field"><label>TikTok Client Secret</label><input type="password" data-set="tiktok_client_secret"></div>
+    <div class="muted" id="publish-info"></div>
+    <div class="row">
+      <a class="btn small secondary" href="/api/publish/youtube/auth" id="yt-connect">ربط YouTube</a>
+      <a class="btn small secondary" href="/api/publish/tiktok/auth" id="tt-connect">ربط TikTok</a>
+    </div>
+    <p class="muted">احفظ الإعدادات الأول قبل ما تضغط ربط. تيك توك بيستقبل الفيديو كمسودة في تطبيقه.</p>
   </div>
 
   <button class="btn" id="save-settings">حفظ الإعدادات</button>
