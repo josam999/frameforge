@@ -59,7 +59,7 @@ func httpGetJSON(u string, headers map[string]string, out interface{}) error {
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpDo(req)
 	if err != nil {
 		return err
 	}
@@ -179,7 +179,11 @@ func pixabaySearch(kind, query, key string) (string, error) {
 }
 
 func download(link, path string) error {
-	resp, err := http.Get(link)
+	dreq, err := http.NewRequest("GET", link, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := httpDo(dreq)
 	if err != nil {
 		return err
 	}
