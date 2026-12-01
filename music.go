@@ -84,8 +84,7 @@ func (st *Store) deleteMusic(name string) error {
 
 // musicFile resolves the background track: an explicit path wins, else the
 // chosen library track if it still exists.
-func (st *Store) musicFile() string {
-	s := st.Settings
+func (st *Store) musicFile(s Settings) string {
 	if s.MusicPath != "" {
 		return s.MusicPath
 	}
