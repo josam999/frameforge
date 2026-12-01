@@ -203,7 +203,7 @@ func download(link, path string) error {
 // fetchSceneAsset fills one scene's Media: stock video first, then photo,
 // then a generated color card. Uses the shared cache when enabled.
 func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
-	s := st.Settings
+	s := st.effective(p)
 	_, h := s.frameSize()
 	vertical := h > 0 && s.Orientation == "vertical"
 	if sc.Keywords == "" {
