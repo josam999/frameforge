@@ -142,6 +142,10 @@ function renderProject(p) {
           <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)">
           <button class="btn small secondary len-save">حفظ المدة</button>
         </div>
+        <div class="row">
+          <input class="own-media" type="file" accept="video/*,image/*">
+          <button class="btn small secondary own-save">استخدم ملفي</button>
+        </div>
       </div>`;
     const te = d.querySelector(".text-edit");
     te.value = s.text;
@@ -182,6 +186,16 @@ function renderProject(p) {
         body: JSON.stringify({ voice_id: vi.value }),
       });
       toast("اتحفظ، هيتطبق في التشغيل الجاي");
+    };
+    d.querySelector(".own-save").onclick = async () => {
+      const f = d.querySelector(".own-media").files[0];
+      if (!f) { toast("اختار فيديو أو صورة الأول"); return; }
+      toast("بيترفع...");
+      try {
+        await api(`/api/projects/${p.id}/scenes/${i}/media?name=` + encodeURIComponent(f.name), { method: "POST", body: f });
+        toast("اتحط في المشهد");
+        openProject(p.id);
+      } catch (e) { toast(e.message); }
     };
     const li = d.querySelector(".len");
     li.value = s.length || "";
