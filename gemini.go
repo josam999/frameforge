@@ -80,6 +80,7 @@ Aim for 4-10 scenes. Script:
 				p.Scenes = append(p.Scenes, &Scene{Text: sc.Text, Keywords: sc.Keywords})
 			}
 		}
+		p.use().GeminiCalls++
 		p.addLog("Gemini planned %d scenes", len(p.Scenes))
 	})
 	return nil
