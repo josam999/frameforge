@@ -50,6 +50,7 @@ type projectView struct {
 	Log       []string    `json:"log,omitempty"`
 	Scenes    []sceneView `json:"scenes"`
 	OutputURL string      `json:"output_url,omitempty"`
+	StyleName string      `json:"style_name,omitempty"`
 	SRTURL    string      `json:"srt_url,omitempty"`
 }
 
@@ -74,6 +75,7 @@ func NewServer(st *Store) http.Handler {
 	})
 
 	registerManageRoutes(mux, st)
+	registerStyleRoutes(mux, st)
 
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()
@@ -122,17 +124,31 @@ func NewServer(st *Store) http.Handler {
 
 	mux.HandleFunc("POST /api/projects", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Title  string `json:"title"`
-			Script string `json:"script"`
+			Title    string `json:"title"`
+			Script   string `json:"script"`
+			Template string `json:"template"`
+			Preset   string `json:"preset"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Script == "" {
 			http.Error(w, "title and script required", 400)
+			return
+		}
+		style, err := st.styleFor(in.Template, in.Preset)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
 			return
 		}
 		p, err := st.newProject(in.Title, in.Script)
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
+		}
+		if style != nil {
+			name := in.Preset
+			if t, ok := templateByID(in.Template); ok {
+				name = t.Label
+			}
+			st.setStyle(p, style, name)
 		}
 		writeJSON(w, map[string]string{"id": p.ID})
 	})
@@ -145,7 +161,7 @@ func NewServer(st *Store) http.Handler {
 			http.Error(w, "not found", 404)
 			return
 		}
-		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log}
+		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log, StyleName: p.StyleName}
 		for _, sc := range p.Scenes {
 			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID, Length: sc.Length}
 			if sc.Media != "" {
