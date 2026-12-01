@@ -223,7 +223,18 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string,
 // render joins the scene clips with xfade transitions and mixes narration,
 // whoosh hits and optional music (with ducking), loudness-normalized.
 func (st *Store) render(p *Project) (string, error) {
+	out, err := st.renderOnce(p, false)
+	if err != nil && st.effective(p).CaptionsEnabled && st.effective(p).CaptionStyle != capClassic && assAvailable() {
+		st.update(p, func() { p.addLog("styled captions failed (%v), retrying with classic captions", err) })
+		return st.renderOnce(p, true)
+	}
+	return out, err
+}
+
+// renderOnce renders the video. classic forces the old drawtext captions.
+func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 	s := st.effective(p)
+	useASS := s.CaptionsEnabled && !classic && s.CaptionStyle != capClassic && assAvailable()
 	transition := s.Transition
 	if !transitions[transition] {
 		transition = "fade"
@@ -232,7 +243,7 @@ func (st *Store) render(p *Project) (string, error) {
 
 	n := len(p.Scenes)
 	clips := make([]string, n)
-	captions := s.CaptionsEnabled
+	captions := s.CaptionsEnabled && !useASS
 	for i, sc := range p.Scenes {
 		out, err := st.sceneClip(p, sc, i, captions)
 		if err != nil && captions {
@@ -304,6 +315,36 @@ func (st *Store) render(p *Project) (string, error) {
 			prev = label
 		}
 		vmap = "[vx]"
+	}
+	if useASS {
+		w, h := s.frameSize()
+		font := s.CaptionFont
+		arabic := arabicRe.MatchString(p.Script)
+		if font == "" {
+			var ok bool
+			font, ok = st.defaultCaptionFont(arabic)
+			if !ok {
+				st.update(p, func() {
+					p.addLog("no Arabic font installed: install one in Settings > Fonts or captions may show boxes")
+				})
+			}
+		}
+		assPath := filepath.Join(p.dir, "captions.ass")
+		script := buildASS(p.Scenes, starts, durs, capOpts{W: w, H: h, Style: s.CaptionStyle, Font: font,
+			Size: s.CaptionFontSize, Color: s.CaptionColor, Highlight: s.CaptionHighlight})
+		if err := os.WriteFile(assPath, []byte(script), 0o644); err != nil {
+			return "", err
+		}
+		f := "ass=filename=" + ffEscape(assPath)
+		if _, err := os.Stat(st.fontsDir()); err == nil {
+			f += ":fontsdir=" + ffEscape(st.fontsDir())
+		}
+		in := "[0:v]"
+		if n > 1 {
+			in = "[vx]"
+		}
+		fc = append(fc, in+f+"[vout]")
+		vmap = "[vout]"
 	}
 
 	duck := s.MusicDuck && musicIdx >= 0
