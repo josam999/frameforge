@@ -1,0 +1,219 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"path"
+	"path/filepath"
+	"strconv"
+
+	_ "embed"
+)
+
+//go:embed dashboard.html
+var dashboardHTML []byte
+
+//go:embed app.js
+var appJS []byte
+
+//go:embed style.css
+var styleCSS []byte
+
+//go:embed logo.svg
+var logoSVG []byte
+
+type projectSummary struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Status    string `json:"status"`
+	Scenes    int    `json:"scenes"`
+	Thumb     string `json:"thumb,omitempty"`
+	ThumbKind string `json:"thumb_kind,omitempty"`
+}
+
+type sceneView struct {
+	Text     string  `json:"text"`
+	Keywords string  `json:"keywords"`
+	MediaURL string  `json:"media_url,omitempty"`
+	MediaKind string `json:"media_kind,omitempty"`
+	Duration float64 `json:"duration"`
+}
+
+type projectView struct {
+	ID        string      `json:"id"`
+	Title     string      `json:"title"`
+	Status    string      `json:"status"`
+	Error     string      `json:"error,omitempty"`
+	Log       []string    `json:"log,omitempty"`
+	Scenes    []sceneView `json:"scenes"`
+	OutputURL string      `json:"output_url,omitempty"`
+}
+
+func NewServer(st *Store) http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(dashboardHTML)
+	})
+	mux.HandleFunc("GET /static/app.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript")
+		w.Write(appJS)
+	})
+	mux.HandleFunc("GET /static/style.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css")
+		w.Write(styleCSS)
+	})
+	mux.HandleFunc("GET /logo.svg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Write(logoSVG)
+	})
+
+	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		writeJSON(w, st.Settings)
+	})
+	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var s Settings
+		if err := json.NewDecoder(r.Body).Decode(&s); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		st.mu.Lock()
+		st.Settings = s
+		err := saveSettings(st.dir, s)
+		st.mu.Unlock()
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		writeJSON(w, s)
+	})
+
+	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		var out []projectSummary
+		for _, p := range st.Projects {
+			s := projectSummary{ID: p.ID, Title: p.Title, Status: p.Status, Scenes: len(p.Scenes)}
+			for _, sc := range p.Scenes {
+				if sc.Media != "" {
+					s.Thumb = "/files/" + p.ID + "/" + sc.Media
+					s.ThumbKind = sc.MediaKind
+					break
+				}
+			}
+			out = append(out, s)
+		}
+		st.mu.Unlock()
+		if out == nil {
+			out = []projectSummary{}
+		}
+		writeJSON(w, out)
+	})
+
+	mux.HandleFunc("POST /api/projects", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Title  string `json:"title"`
+			Script string `json:"script"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Script == "" {
+			http.Error(w, "title and script required", 400)
+			return
+		}
+		p, err := st.newProject(in.Title, in.Script)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		writeJSON(w, map[string]string{"id": p.ID})
+	})
+
+	mux.HandleFunc("GET /api/projects/{id}", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		if !ok {
+			st.mu.Unlock()
+			http.Error(w, "not found", 404)
+			return
+		}
+		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log}
+		for _, sc := range p.Scenes {
+			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind}
+			if sc.Media != "" {
+				sv.MediaURL = "/files/" + p.ID + "/" + sc.Media
+			}
+			v.Scenes = append(v.Scenes, sv)
+		}
+		if p.Output != "" {
+			v.OutputURL = "/files/" + p.ID + "/" + p.Output
+		}
+		st.mu.Unlock()
+		writeJSON(w, v)
+	})
+
+	mux.HandleFunc("POST /api/projects/{id}/run", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		if !ok {
+			st.mu.Unlock()
+			http.Error(w, "not found", 404)
+			return
+		}
+		if isWorking(p.Status) {
+			st.mu.Unlock()
+			http.Error(w, "already running", 409)
+			return
+		}
+		st.mu.Unlock()
+		go st.runPipeline(p)
+		writeJSON(w, map[string]string{"status": "started"})
+	})
+
+	mux.HandleFunc("POST /api/projects/{id}/scenes/{i}/keywords", func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		i, err := strconv.Atoi(r.PathValue("i"))
+		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
+			st.mu.Unlock()
+			http.Error(w, "not found", 404)
+			return
+		}
+		st.mu.Unlock()
+		var in struct {
+			Keywords string `json:"keywords"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		sc := p.Scenes[i]
+		st.update(p, func() {
+			sc.Keywords = in.Keywords
+			sc.Media = ""
+			sc.MediaKind = ""
+			p.addLog("scene %d: new keywords %q", i+1, in.Keywords)
+		})
+		go st.fetchSceneAsset(p, sc) // re-fetch just this scene
+		writeJSON(w, map[string]string{"status": "refetching"})
+	})
+
+	mux.HandleFunc("GET /files/{id}/{name}", func(w http.ResponseWriter, r *http.Request) {
+		name := path.Base(r.PathValue("name")) // no traversal
+		st.mu.Lock()
+		p, ok := st.Projects[r.PathValue("id")]
+		st.mu.Unlock()
+		if !ok {
+			http.Error(w, "not found", 404)
+			return
+		}
+		http.ServeFile(w, r, filepath.Join(p.dir, name))
+	})
+
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, v interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
