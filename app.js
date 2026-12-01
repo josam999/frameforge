@@ -1,0 +1,191 @@
+const $ = (s) => document.querySelector(s);
+const views = ["projects", "new", "project", "settings"];
+let currentProject = null;
+let pollTimer = null;
+
+function show(view) {
+  views.forEach((v) => $("#view-" + v).classList.toggle("hidden", v !== view));
+  document.querySelectorAll("nav button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === view));
+  if (view !== "project" && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  location.hash = view;
+}
+
+document.querySelectorAll("nav button").forEach((b) =>
+  b.addEventListener("click", () => {
+    if (b.dataset.view === "projects") loadProjects();
+    if (b.dataset.view === "settings") loadSettings();
+    show(b.dataset.view);
+  }));
+
+function toast(msg) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+const STATUS_AR = {
+  draft: "مسودة", planning: "التخطيط...", assets: "جلب المقاطع...",
+  voice: "توليد الصوت...", rendering: "المونتاج...", done: "جاهز", failed: "فشل",
+};
+const working = (s) => ["planning", "assets", "voice", "rendering"].includes(s);
+
+function badge(status) {
+  const cls = working(status) ? "working" : status;
+  return `<span class="badge ${cls}">${STATUS_AR[status] || status}</span>`;
+}
+
+async function loadProjects() {
+  const list = await api("/api/projects");
+  const el = $("#projects-list");
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">لسه مفيش مشاريع. ابدأ من "مشروع جديد".</div>`;
+    return;
+  }
+  el.innerHTML = "";
+  list.forEach((p) => {
+    const c = document.createElement("div");
+    c.className = "card";
+    const thumb = p.thumb
+      ? (p.thumb_kind === "video"
+        ? `<video src="${p.thumb}" muted preload="metadata"></video>`
+        : `<img src="${p.thumb}" alt="">`)
+      : "";
+    c.innerHTML = `<div class="thumb">${thumb}</div>
+      <h3></h3>
+      <div class="meta"><span>${p.scenes} مشهد</span>${badge(p.status)}</div>`;
+    c.querySelector("h3").textContent = p.title;
+    c.onclick = () => openProject(p.id);
+    el.appendChild(c);
+  });
+}
+
+async function openProject(id) {
+  const p = await api("/api/projects/" + id);
+  currentProject = p;
+  renderProject(p);
+  show("project");
+  location.hash = "project=" + id;
+  if (pollTimer) clearInterval(pollTimer);
+  if (working(p.status)) {
+    pollTimer = setInterval(async () => {
+      const np = await api("/api/projects/" + id);
+      renderProject(np);
+      if (!working(np.status)) { clearInterval(pollTimer); pollTimer = null; }
+    }, 2000);
+  }
+}
+
+function renderProject(p) {
+  $("#p-title").textContent = p.title;
+  const st = $("#p-status");
+  st.className = "badge " + (working(p.status) ? "working" : p.status);
+  st.textContent = STATUS_AR[p.status] || p.status;
+  $("#run-btn").disabled = working(p.status);
+  const dl = $("#download-link");
+  if (p.output_url) { dl.classList.remove("hidden"); dl.href = p.output_url; }
+  else dl.classList.add("hidden");
+  const logWrap = $("#p-log-wrap");
+  if (p.log && p.log.length) {
+    logWrap.classList.remove("hidden");
+    $("#p-log").textContent = p.log.slice(-40).join("\n");
+  } else logWrap.classList.add("hidden");
+
+  const sc = $("#p-scenes");
+  sc.innerHTML = "";
+  (p.scenes || []).forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "scene";
+    const media = s.media_url
+      ? (s.media_kind === "video"
+        ? `<video src="${s.media_url}" controls muted preload="metadata"></video>`
+        : `<img src="${s.media_url}" alt="">`)
+      : `<div class="empty" style="padding:20px">لسه</div>`;
+    d.innerHTML = `<div class="media">${media}</div>
+      <div>
+        <div class="num">مشهد ${i + 1}${s.duration ? " · " + s.duration.toFixed(1) + " ث" : ""}</div>
+        <div class="text"></div>
+        <div class="row">
+          <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
+          <button class="btn small secondary">إعادة البحث</button>
+        </div>
+      </div>`;
+    d.querySelector(".text").textContent = s.text;
+    const kw = d.querySelector(".kw");
+    kw.value = s.keywords || "";
+    d.querySelector("button").onclick = async () => {
+      await api(`/api/projects/${p.id}/scenes/${i}/keywords`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keywords: kw.value }),
+      });
+      toast("بيجيب مقطع جديد...");
+      openProject(p.id);
+    };
+    sc.appendChild(d);
+  });
+}
+
+$("#create-btn").onclick = async () => {
+  const title = $("#new-title").value.trim() || "مشروع بدون اسم";
+  const script = $("#new-script").value.trim();
+  if (!script) { toast("اكتب السكريبت الأول"); return; }
+  const p = await api("/api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, script }),
+  });
+  $("#new-title").value = ""; $("#new-script").value = "";
+  openProject(p.id);
+};
+
+$("#run-btn").onclick = async () => {
+  if (!currentProject) return;
+  await api(`/api/projects/${currentProject.id}/run`, { method: "POST" });
+  openProject(currentProject.id);
+};
+
+const BOOL_KEYS = ["use_gemini", "use_pexels", "use_pixabay", "fallback_voice",
+  "cache_enabled", "sfx_enabled", "captions_enabled", "music_duck"];
+
+async function loadSettings() {
+  const s = await api("/api/settings");
+  document.querySelectorAll("[data-set]").forEach((el) => {
+    const k = el.dataset.set;
+    if (el.type === "checkbox") el.checked = !!s[k];
+    else el.value = s[k] ?? "";
+  });
+}
+
+$("#save-settings").onclick = async () => {
+  const s = await api("/api/settings");
+  document.querySelectorAll("[data-set]").forEach((el) => {
+    const k = el.dataset.set;
+    if (el.type === "checkbox") s[k] = el.checked;
+    else if (el.type === "number") s[k] = parseFloat(el.value) || 0;
+    else s[k] = el.value;
+  });
+  await api("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(s),
+  });
+  toast("اتحفظت الإعدادات");
+};
+
+// initial route
+(async () => {
+  const h = location.hash.replace("#", "");
+  if (h === "settings") { await loadSettings(); show("settings"); }
+  else if (h === "new") show("new");
+  else if (h.startsWith("project=")) openProject(h.slice(8));
+  else { await loadProjects(); show("projects"); }
+})();
