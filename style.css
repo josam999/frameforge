@@ -135,3 +135,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .progress{height:6px;background:#2a2f3a;border-radius:3px;margin:8px 0;overflow:hidden}
 #p-progress-bar{height:100%;background:#ffd400;transition:width .4s}
 .errbox{background:#4a1f1f;color:#ffd0d0;padding:10px 12px;border-radius:8px;margin:8px 0;word-break:break-word}
+
+/* layout fixes found in the browser check */
+html, body { overflow-x: hidden; }
+.scene { grid-template-columns: 220px minmax(0, 1fr); }
+.scene > div { min-width: 0; }
+.scene .row { margin-top: 8px; }
+.scene .row input[type="text"], .scene .row input[type="number"] { flex: 1; min-width: 0; }
+.scene input[type="file"] { max-width: 100%; }
+.scene textarea { width: 100%; box-sizing: border-box; }
+.project-head select { max-width: 100%; }
+@media (max-width: 640px) {
+  .scene { grid-template-columns: minmax(0, 1fr); }
+  main { padding: 16px 12px 48px; }
+  .project-head h1 { font-size: 20px; flex-basis: 100%; }
+  nav, header { flex-wrap: wrap; }
+  .settings-group { padding: 12px; }
+  video#preview-video { max-width: 96vw; }
+}
+#view-new input[type="text"], #view-new select { margin-bottom: 8px; }
+#gen-btn { margin-bottom: 10px; }
