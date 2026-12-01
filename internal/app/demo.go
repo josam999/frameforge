@@ -40,11 +40,11 @@ func (st *Store) SeedDemo() {
 	}
 	st.update(p, func() {
 		p.Scenes = scenes
-		p.Status = "assets"
+		p.Status = "draft"
 		p.addLog("Gemini planned %d scenes", len(scenes))
 		for i := range scenes {
 			p.addLog("scene %d: image for %q", i+1, scenes[i].Keywords)
 		}
-		p.addLog("waiting for API keys in Settings to fetch real footage")
+		p.addLog("demo project ready: press run to render it with the colour cards (no API keys needed)")
 	})
 }
