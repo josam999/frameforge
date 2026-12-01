@@ -27,7 +27,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 	var err error
 	switch {
 	case s.ElevenLabsAPIKey != "":
-		voice := s.ElevenLabsVoiceID
+		voice := voiceFor(s, p.Lang)
 		if sc.VoiceID != "" {
 			voice = sc.VoiceID
 		}
@@ -35,11 +35,11 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 		if err != nil {
 			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
 			if s.FallbackVoice {
-				err = googleTTS(sc.Text, out)
+				err = googleTTSLang(sc.Text, out, p.Lang)
 			}
 		}
 	case s.FallbackVoice:
-		err = googleTTS(sc.Text, out)
+		err = googleTTSLang(sc.Text, out, p.Lang)
 	default:
 		err = fmt.Errorf("no voice provider configured")
 	}
@@ -110,10 +110,15 @@ func elevenLabsTTS(text, key, voiceID, out string) error {
 
 // googleTTS is the free fallback: translate TTS in <=200 char chunks,
 // stitched through ffmpeg.
-func googleTTS(text, out string) error {
-	lang := "en"
-	if arabicRe.MatchString(text) {
-		lang = "ar"
+func googleTTS(text, out string) error { return googleTTSLang(text, out, "") }
+
+// googleTTSLang speaks in lang ("" = detect Arabic, else English).
+func googleTTSLang(text, out, lang string) error {
+	if lang == "" {
+		lang = "en"
+		if arabicRe.MatchString(text) {
+			lang = "ar"
+		}
 	}
 	chunks := chunkText(text, 180)
 	var parts []string
