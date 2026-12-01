@@ -48,6 +48,13 @@ Nothing is read from environment variables or the code. Open **Settings** in the
 - `.srt` export
 - Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
 - Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
+- Multi-language output: one video, translated copies per language with voice and captions
+- Voice picker and ElevenLabs voice cloning, with a default voice per language
+- Music that follows the scene mood (tag each track, the bed crossfades by mood)
+- Script analysis: scores the hook in the first 3 seconds and suggests a scene split
+- Branding: logo watermark plus a fixed intro/outro on every video, off per project if you want
+- Watch folder: drop a `.txt`/`.md` script in a folder and it queues itself (done/ and failed/ subfolders)
+- Per-video report: duration, which services were used, rough cost per service
 
 ## Direct upload setup
 
