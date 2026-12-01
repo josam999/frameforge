@@ -324,5 +324,8 @@ func (st *Store) render(p *Project) (string, error) {
 	if err := run("ffmpeg", args...); err != nil {
 		return "", err
 	}
+	if sn, err := writeSRT(p, starts, durs); err == nil {
+		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
+	}
 	return outName, nil
 }
