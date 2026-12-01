@@ -1,10 +1,9 @@
-package main
+package app
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"frameforge/internal/ffx"
 	"os"
 	"path/filepath"
 	"sync"
@@ -14,11 +13,15 @@ import (
 // Scene is one beat of the video: its line of script, the stock-footage
 // search keywords, and the media the pipeline found or made for it.
 type Scene struct {
+	ID        string  `json:"id,omitempty"` // stable id, names the media file
 	Text      string  `json:"text"`
 	Keywords  string  `json:"keywords"`
 	Media     string  `json:"media"` // file name inside the project dir
 	MediaKind string  `json:"media_kind"`
 	Duration  float64 `json:"duration"`
+	Length    float64 `json:"length,omitempty"`   // min seconds on screen, 0 = auto
+	VoiceID   string  `json:"voice_id,omitempty"` // per-scene ElevenLabs voice, empty = default
+	Mood      string  `json:"mood,omitempty"`     // calm upbeat dramatic sad mysterious, empty = guessed
 
 	narration string // narration file name, set during the voice stage
 }
@@ -34,13 +37,22 @@ type Project struct {
 	Log       []string  `json:"log"`
 	Scenes    []*Scene  `json:"scenes"`
 	Output    string    `json:"output,omitempty"`
+	Subtitles string    `json:"subtitles,omitempty"`
+	Style     *Style    `json:"style,omitempty"` // template/preset on top of global settings; nil = global
+	StyleName string    `json:"style_name,omitempty"`
+	BrandOff  bool      `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
+	MoodMusic bool      `json:"mood_music,omitempty"` // switch music track by scene mood
+	Lang      string    `json:"lang,omitempty"`       // output language code, empty = as written
+	Usage     *Usage    `json:"usage,omitempty"`      // per-video service usage for the report
 
 	dir string
+
+	cancelReq bool // set by the cancel endpoint, checked between pipeline steps
 }
 
 func isWorking(status string) bool {
 	switch status {
-	case "planning", "assets", "voice", "rendering":
+	case "queued", "planning", "assets", "voice", "rendering":
 		return true
 	}
 	return false
@@ -59,6 +71,7 @@ type Store struct {
 	mu       sync.Mutex
 	Settings Settings
 	Projects map[string]*Project
+	queue    chan *Project
 }
 
 func OpenStore(dir string) (*Store, error) {
@@ -87,12 +100,13 @@ func OpenStore(dir string) (*Store, error) {
 		}
 		st.Projects[p.ID] = &p
 	}
+	st.startQueue()
 	return st, nil
 }
 
 func (st *Store) saveProjectLocked(p *Project) {
 	b, _ := json.MarshalIndent(p, "", "  ")
-	os.WriteFile(filepath.Join(p.dir, "project.json"), b, 0o644)
+	ffx.WriteFileAtomic(filepath.Join(p.dir, "project.json"), b, 0o644)
 }
 
 // update mutates a project under the lock and persists it.
@@ -103,20 +117,14 @@ func (st *Store) update(p *Project, fn func()) {
 	st.saveProjectLocked(p)
 }
 
-func randID() string {
-	b := make([]byte, 3)
-	rand.Read(b)
-	return time.Now().Format("060102-150405") + "-" + hex.EncodeToString(b)
-}
-
 func (st *Store) newProject(title, script string) (*Project, error) {
 	p := &Project{
-		ID:        randID(),
+		ID:        ffx.RandID(),
 		Title:     title,
 		Script:    script,
 		CreatedAt: time.Now(),
 		Status:    "draft",
-		dir:       filepath.Join(st.dir, "projects", randID()),
+		dir:       filepath.Join(st.dir, "projects", ffx.RandID()),
 	}
 	// keep dir name == id for tidy URLs
 	p.dir = filepath.Join(st.dir, "projects", p.ID)

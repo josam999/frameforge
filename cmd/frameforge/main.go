@@ -1,7 +1,5 @@
-// FrameForge turns a written script into a full narrated video:
-// Gemini plans the scenes, Pexels/Pixabay supply trimmed clips,
-// ElevenLabs voices the script, and ffmpeg does the edit.
-// One Go binary, embedded web dashboard, phone (Termux) or desktop.
+// Command frameforge runs the FrameForge server: a single binary that turns a
+// written script into a narrated video and serves the dashboard.
 package main
 
 import (
@@ -9,6 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
+
+	"frameforge/internal/app"
 )
 
 func main() {
@@ -17,13 +18,16 @@ func main() {
 	demo := flag.Bool("demo", false, "seed a demo project to explore the dashboard")
 	flag.Parse()
 
-	st, err := OpenStore(*dataDir)
+	st, err := app.OpenStore(*dataDir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if *demo {
 		st.SeedDemo()
 	}
+	if missing := app.CheckTools(); len(missing) > 0 {
+		log.Printf("WARNING: %s not found in PATH; rendering will fail until it is installed", strings.Join(missing, ", "))
+	}
 	fmt.Printf("FrameForge dashboard: http://%s\n", *addr)
-	log.Fatal(http.ListenAndServe(*addr, NewServer(st)))
+	log.Fatal(http.ListenAndServe(*addr, app.NewServer(st)))
 }

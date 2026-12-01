@@ -1,214 +1,86 @@
-<p align="center">
-  <img src="logo.svg" width="96" height="96" alt="FrameForge logo">
-</p>
+# FrameForge
 
-<h1 align="center">FrameForge</h1>
+Turn a script (or just an idea) into a finished short video on your own machine or phone. One Go binary, no database, ffmpeg does the rendering. The dashboard is Arabic (RTL).
 
-<p align="center">
-  <b>Turn a written script into a finished, narrated video — one Go binary, no timeline, no editor.</b>
-</p>
+## Requirements
 
-<p align="center">
-  <img alt="Go" src="https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white">
-  <img alt="Single binary" src="https://img.shields.io/badge/deploy-single%20binary-2ea44f">
-  <img alt="Platforms" src="https://img.shields.io/badge/runs%20on-Termux%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-6f42c1">
-  <img alt="ffmpeg" src="https://img.shields.io/badge/renders%20with-ffmpeg-007808">
-  <img alt="Dashboard" src="https://img.shields.io/badge/UI-embedded%20web%20dashboard-e36209">
-</p>
+- Go 1.23 or newer (to build)
+- ffmpeg and ffprobe on PATH. For styled captions ffmpeg needs libass.
 
----
+On Termux: `pkg install golang ffmpeg`.
 
-FrameForge is a script-to-video generator built entirely in Go. You paste a script into its web dashboard and it plans the scenes, finds matching footage, voices the narration, and renders the final cut with ffmpeg. The dashboard is embedded in the binary, so there is nothing to install besides Go and ffmpeg — and it runs just as well on an Android phone through Termux as on a laptop.
+## Run
 
-```text
-script  →  scenes  →  footage  →  narration  →  edit  →  video.mp4
+```
+go build -o frameforge ./cmd/frameforge
+./frameforge                      # http://127.0.0.1:8080
+./frameforge -addr 0.0.0.0:8080   # open from another device
+./frameforge -data mydata         # data directory (default ./data)
+./frameforge -demo                # seed a demo project
 ```
 
-## Screenshots
+Or without building: `go run ./cmd/frameforge`.
 
-<table>
-  <tr>
-    <td width="50%"><img src="https://github.com/user-attachments/assets/17888a31-d164-4fa8-8fb6-b4c7dd618419" alt="Projects list"><br><sub><b>Projects</b> — every video with its live status and first-scene thumbnail.</sub></td>
-    <td width="50%"><img src="https://github.com/user-attachments/assets/1b5dd277-058a-46d3-b639-2f6126cdf93a" alt="Project view"><br><sub><b>Project</b> — scene-by-scene plan, footage, run log, preview and download.</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="https://github.com/user-attachments/assets/44013bba-3805-42e6-ba57-be79f9febb60" alt="Settings page"><br><sub><b>Settings</b> — API keys, sources, editing and performance, with an on/off switch for every feature.</sub></td>
-  </tr>
-</table>
-
-The interface is Arabic and right-to-left by design; the pipeline itself is language-agnostic and keeps the script's original language for narration and captions.
-
-## What it does
-
-| Stage | Engine | What happens |
-| --- | --- | --- |
-| **Plan** | Gemini (`gemini-2.0-flash` by default) | Splits the script into 4–10 scenes and returns English stock-footage keywords per scene. Without a key (or with Gemini switched off) each non-empty line becomes a scene and keywords are extracted locally with a bilingual stop-word list. |
-| **Footage** | Pexels, Pixabay | Searches videos first, then photos, for each scene's keywords. Long clips are never played in full: the middle segment is trimmed to the narration length. When nothing matches, a generated colour card keeps the pipeline moving. |
-| **Narration** | ElevenLabs, Google TTS | One MP3 per scene. With no ElevenLabs key the free Google TTS fallback takes over; with the fallback off, timed silence keeps the render valid. |
-| **Edit** | ffmpeg | Per-scene clip at the target frame size, `xfade` transitions, a synthesized whoosh on every cut, burned-in captions, optional music bed with side-chain ducking, and `loudnorm` on the final mix. |
-| **Serve** | Go `net/http` | The dashboard, JSON API and rendered files are all served by the same process. |
-
-## Features
-
-- **Script → video in one run.** Press *Run* and the pipeline moves through `planning → assets → voice → rendering → done`, streaming its log to the project page.
-- **Scene-level control.** Every scene shows its text, keywords and footage. Rewrite a scene's keywords and only that scene's footage is re-fetched.
-- **Every feature has a switch.** Gemini, Pexels, Pixabay, the free voice fallback and the media cache can each be turned off in Settings.
-- **Transitions.** 17 `xfade` styles (fade, dissolve, wipes, slides, circle, radial, smooth…) with a configurable duration.
-- **Format for the platform.** Vertical (Reels/Shorts/TikTok), horizontal (YouTube) or square.
-- **Captions.** Word-wrapped, centred, size-adjustable, burned into the video; the renderer falls back to no captions if the ffmpeg build lacks fonts.
-- **Sound design.** Auto-generated transition whoosh at a chosen volume, plus a music file with ducking under the narration.
-- **Performance profile.** `auto` picks a profile from the CPU count; `high` and `low` pin it. Drives resolution, fps, CRF and x264 preset.
-- **Local-first.** Keys and projects live in `data/` on the device (`settings.json` is written `0600`). Nothing is sent anywhere except the API calls the pipeline itself makes.
-- **Demo mode.** `-demo` seeds a finished sample project so the dashboard is explorable before any key exists.
-
-## Install
-
-Requirements: **Go 1.23+** and **ffmpeg** (with `ffprobe`; `drawtext`/libfreetype for captions).
-
-### Android (Termux)
-
-```bash
-pkg update && pkg install golang ffmpeg git
-git clone https://github.com/josam999/frameforge.git
-cd frameforge
-go build -o frameforge .
-./frameforge
-```
-
-### Linux / macOS
-
-```bash
-# Debian/Ubuntu: sudo apt install golang ffmpeg
-# macOS:        brew install go ffmpeg
-git clone https://github.com/josam999/frameforge.git
-cd frameforge
-go build -o frameforge .
-./frameforge
-```
-
-### Windows (PowerShell)
-
-```powershell
-winget install GoLang.Go
-winget install Gyan.FFmpeg
-git clone https://github.com/josam999/frameforge.git
-cd frameforge
-go build -o frameforge.exe .
-.\frameforge.exe
-```
-
-Then open **http://127.0.0.1:8080**.
-
-## First video
-
-1. Open the dashboard and go to **الإعدادات / Settings**.
-2. Paste the API keys you have. Any key can be left empty — the related stage degrades gracefully.
-3. Go to **مشروع جديد / New project**, paste the script, press **إنشاء وتشغيل**.
-4. Watch the status and log on the project page; the finished file appears as a download link and in `data/projects/<id>/`.
-
-## Flags
-
-| Flag | Default | Purpose |
-| --- | --- | --- |
-| `-addr` | `127.0.0.1:8080` | Listen address. Use `0.0.0.0:8080` to open the dashboard from another device on the same network. |
-| `-data` | `data` | Data directory: settings, projects, media cache. |
-| `-demo` | `false` | Seed a demo project (Arabic sample, generated cards) if there are no projects yet. |
-
-## Settings reference
-
-**API keys** — stored in `data/settings.json`, never logged, never sent anywhere except the provider itself.
-
-| Setting | Used for |
-| --- | --- |
-| Gemini API key + model | Scene planning and English footage keywords |
-| Pexels API key | Stock video and photos |
-| Pixabay API key | Stock video and photos (used when Pexels returns nothing) |
-| ElevenLabs API key + voice ID | Narration (default voice `21m00Tcm4TlvDq8ikWAM`) |
-
-**Sources** — `Gemini يقسم السكريبت`, `Pexels`, `Pixabay`, `Google TTS` (free fallback), `الكاش` (media cache keyed by a SHA-1 of the keywords, shared across projects).
-
-**Editing** — transition style and duration, orientation (vertical / horizontal / square), captions on/off and font size, whoosh on/off and volume, music file path, music volume, ducking on/off.
-
-**Performance** — `auto`, `high`, `low`:
-
-| Profile | Frame | FPS | x264 preset | CRF |
-| --- | --- | --- | --- | --- |
-| `high` | 1080×1920 / 1920×1080 | 30 | `medium` | 20 |
-| `low` | 720×1280 / 1280×720 | 24 | `veryfast` | 26 |
-| `auto` | `high` when the CPU has 6+ cores, otherwise `low` | | | |
+On start it checks that ffmpeg and ffprobe work and says so if not.
 
 ## Project layout
 
-```text
-main.go        flags, store, HTTP server bootstrap
-server.go      routes, JSON views, embedded dashboard assets
-store.go       projects, scenes, persistence, run log
-settings.go    settings model, defaults, performance profiles
-gemini.go      scene planning (Gemini, with a local line-splitter fallback)
-visuals.go     Pexels/Pixabay search, download, cache, colour-card fallback
-voice.go       ElevenLabs TTS, Google TTS fallback, silence fallback
-pipeline.go    the job: plan → assets → voice → render (ffmpeg)
-demo.go        -demo seed project
-dashboard.html embedded UI (Arabic, RTL)
-app.js         hash-routed front end: #projects, #new, #project=<id>, #settings
-style.css      styles
-logo.svg       logo
-sample-script.txt  a short script to try the pipeline with
+```
+cmd/frameforge/     main: flags, store, server, listen
+internal/app/       the product: store, pipeline, features, HTTP routes
+internal/ffx/       ffmpeg, HTTP and file helpers (no domain knowledge)
+web/                dashboard HTML, CSS, JS — embedded into the binary
+docs/ARCHITECTURE.md  what each file does and how a render flows
 ```
 
-## HTTP API
+Tests live next to the code they cover. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full map.
 
-All routes are served by the same binary.
+## API keys
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| `GET` | `/` | Dashboard |
-| `GET` | `/api/settings` · `POST /api/settings` | Read / write settings |
-| `GET` | `/api/projects` | Project summaries (status, scene count, thumbnail) |
-| `POST` | `/api/projects` | Create a project from `{title, script}` |
-| `GET` | `/api/projects/{id}` | Project detail: scenes, log, output URL |
-| `POST` | `/api/projects/{id}/run` | Start the pipeline |
-| `POST` | `/api/projects/{id}/scenes/{i}/keywords` | Rewrite one scene's keywords and re-fetch its footage |
-| `GET` | `/files/{id}/{name}` | Rendered video, clips, thumbnails |
+Nothing is read from environment variables or the code. Open **Settings** in the dashboard and paste the keys. They are saved in `data/settings.json` (mode 0600) and the API only ever returns them masked. The app also works with no keys at all (colour-card visuals and the free Google voice).
 
-## Data and privacy
-
-- Everything is local: `data/settings.json` (mode `0600`), `data/projects/<id>/` (script, clips, narration, output), `data/cache/` (shared media).
-- API keys never leave the device except in the request to the provider that needs them.
-- The dashboard binds to `127.0.0.1` by default. Binding to `0.0.0.0` exposes it to your network — only do that on a network you trust.
-
-## Troubleshooting
-
-| Symptom | Cause and fix |
+| Key | Used for |
 | --- | --- |
-| `ffmpeg: executable file not found` | Install ffmpeg; make sure `ffprobe` is on `PATH` too. |
-| Captions missing, log says "captions failed (fonts?)" | Your ffmpeg build lacks `drawtext`/libfreetype. Install a full build, or switch captions off. |
-| Render is slow on a phone | Set the performance profile to `low`, or `auto`. Vertical 720p renders fastest. |
-| No footage, colour cards instead | Check the Pexels/Pixabay keys and that the sources are switched on; adjust the scene keywords. |
-| Narration is robotic | Add an ElevenLabs key and voice ID; the free fallback is intentionally lower quality. |
-| Scenes don't match the script | Gemini is off or the key is missing — the pipeline then splits by line. Add the key for real planning. |
+| Gemini | scene planning and script generation |
+| Pexels, Pixabay | stock video and photos |
+| ElevenLabs | narration (falls back to Google TTS) |
+| YouTube client id/secret | direct upload (optional) |
+| TikTok client key/secret | direct upload as draft (optional) |
 
-## Roadmap
+## Features
 
-- [ ] Background music library with automatic ducking presets
-- [ ] Multiple voice tracks and per-scene voice selection
-- [ ] Subtitle file (`.srt`) export alongside burned-in captions
-- [ ] B-roll length control per scene
-- [ ] Batch queue for several scripts at once
+- Scene planning from a script, with keywords per scene
+- Script generation from an idea or an article link
+- Stock footage from Pexels/Pixabay, or your own video/image per scene
+- Narration with ElevenLabs, per-scene voice, free fallback voice
+- Transitions, whoosh sound effects, background music library with ducking
+- Captions: classic, karaoke, word-by-word, box. Arabic fonts (one-click Tajawal and Amiri, or upload your own)
+- Video templates (reels, shorts, explainer, square) and saved style presets
+- Fast silent preview (360p) for one scene or the whole video
+- Edit, add, delete and reorder scenes; rename, cancel, delete projects
+- Batch queue: many scripts, one after another
+- `.srt` export
+- Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
+- Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
+- Multi-language output: one video, translated copies per language with voice and captions
+- Voice picker and ElevenLabs voice cloning, with a default voice per language
+- Music that follows the scene mood (tag each track, the bed crossfades by mood)
+- Script analysis: scores the hook in the first 3 seconds and suggests a scene split
+- Branding: logo watermark plus a fixed intro/outro on every video, off per project if you want
+- Watch folder: drop a `.txt`/`.md` script in a folder and it queues itself (done/ and failed/ subfolders)
+- Per-video report: duration, which services were used, rough cost per service
 
----
+## Direct upload setup
 
-## بالعربي — نظرة سريعة
+1. YouTube: create an OAuth client (Web application) in Google Cloud with the YouTube Data API v3 enabled. TikTok: create an app in TikTok for Developers with the `video.upload` scope.
+2. In Settings, paste the client id and secret, and save.
+3. Add the Redirect URI shown in Settings to the app.
+4. Press the connect button once, then use the upload buttons on a finished project.
 
-FrameForge بيحوّل السكريبت المكتوب لفيديو كامل بمجرد ضغطة: Gemini يقسّم السكريبت لمشاهد ويطلع كلمات بحث بالإنجليزي، وبعدها بيجيب فيديوهات وصور من Pexels وPixabay ويقصّها على طول التعليق، وElevenLabs بيسجل الصوت (ولو مفيش مفتاح بيستخدم صوت مجاني)، وffmpeg يعمل المونتاج بالانتقالات والكابشن والموسيقى وتوحيد الصوت.
+## Tests
 
-- **برنامج واحد** مكتوب بـ Go بالكامل، بيشتغل على الموبايل (Termux) والكمبيوتر، والواجهة جواه مش محتاجة أي تنصيب تاني.
-- **كل حاجة ليها مفتاح تشغيل ووقف** من صفحة الإعدادات: Gemini، Pexels، Pixabay، الصوت المجاني، الكاش.
-- **ملف أداء الجهاز**: تلقائي / جهاز قوي / جهاز ضعيف.
-- **مفاتيح الـ API بتتخزن على جهازك بس** في `data/settings.json`، ومش بتتبعت لأي حد غير الخدمة اللي محتاجاها.
-
-```bash
-pkg install golang ffmpeg     # على Termux
-go build -o frameforge . && ./frameforge
-# افتح http://127.0.0.1:8080
 ```
+go vet ./... && go test ./...
+```
+
+See `CHANGELOG.md` for the PR history.

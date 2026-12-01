@@ -1,0 +1,29 @@
+# Changelog
+
+PRs are stacked. Merge in order, 1 to 23.
+
+1. SRT export, per-scene ElevenLabs voice, re-run keeps scenes
+2. Batch queue and worker
+3. Per-scene minimum on-screen length
+4. Music library, ducking presets
+5. Robustness: ffmpeg timeouts and stderr tail, HTTP retries, startup checks, faststart
+6. Manage projects and scenes (rename, delete, cancel, edit, add, move), masked keys, atomic writes
+7. Video templates and saved style presets
+8. Animated captions (karaoke, word, box), Arabic fonts
+9. Use your own video or image per scene
+10. Script generation from an idea or a link
+11. Fast low-res preview (scene or whole video)
+12. Direct upload to YouTube and TikTok (needs OAuth keys in Settings)
+13. UI polish: stage progress bar, clearer error box, this changelog
+14. Phone/Termux profile (480p, thread cap), mobile layout fixes found in a browser check, README rewrite
+15. Multi-language output: translated copies per language (script, voice, captions)
+16. Voice picker in Settings, ElevenLabs voice cloning, default voice per language
+17. Music that changes by scene mood (mood-tagged tracks, crossfaded bed)
+18. Script analysis: hook strength in the first 3 seconds, scene split suggestions
+19. Branding: logo watermark plus fixed intro/outro on every video, per-project switch
+20. Watch folder: drop a .txt/.md script and it queues itself, done/failed folders
+21. Per-video report: duration, services used, rough cost per service
+22. Full dashboard redesign: design system (tokens, type scale, spacing, icons), cleaner project/scene/settings pages, loading skeletons, empty states, collapsible log, RTL-safe layout, phone layout
+23. Repo restructure: cmd/frameforge entry point, internal/app, internal/ffx, web/ for dashboard assets, docs/ARCHITECTURE.md, README layout section (no behaviour change)
+
+All API keys are entered in the Settings page and stored in data/settings.json (0600).

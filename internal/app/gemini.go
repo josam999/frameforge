@@ -1,9 +1,10 @@
-package main
+package app
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"frameforge/internal/ffx"
 	"net/http"
 	"strings"
 )
@@ -12,7 +13,7 @@ import (
 // English stock-footage keywords. Without a key or with Gemini off, each
 // non-empty line becomes a scene with keywords extracted locally.
 func planScenes(st *Store, p *Project) error {
-	s := st.Settings
+	s := st.effective(p)
 	if !s.UseGemini || s.GeminiAPIKey == "" {
 		st.update(p, func() { p.addLog("Gemini off or no key: one scene per line") })
 		return planByLines(p)
@@ -33,7 +34,12 @@ Aim for 4-10 scenes. Script:
 	})
 	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
 		s.GeminiModel, s.GeminiAPIKey)
-	resp, err := http.Post(url, "application/json", bytes.NewReader(body))
+	greq, err := http.NewRequest("POST", url, bytes.NewReader(body))
+	if err != nil {
+		return planByLines(p)
+	}
+	greq.Header.Set("Content-Type", "application/json")
+	resp, err := ffx.HTTPDo(greq)
 	if err != nil {
 		return planByLines(p)
 	}
@@ -75,6 +81,7 @@ Aim for 4-10 scenes. Script:
 				p.Scenes = append(p.Scenes, &Scene{Text: sc.Text, Keywords: sc.Keywords})
 			}
 		}
+		p.use().GeminiCalls++
 		p.addLog("Gemini planned %d scenes", len(p.Scenes))
 	})
 	return nil

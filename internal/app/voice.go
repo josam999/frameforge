@@ -1,9 +1,10 @@
-package main
+package app
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"frameforge/internal/ffx"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,25 +20,45 @@ var arabicRe = regexp.MustCompile(`\p{Arabic}`)
 // ElevenLabs when a key is set, else Google TTS when the fallback is on,
 // else timed silence so the pipeline still completes.
 func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
-	s := st.Settings
+	s := st.effective(p)
 	name := fmt.Sprintf("narr_%03d.mp3", idx)
 	out := filepath.Join(p.dir, name)
 	sc.narration = name
 
 	var err error
+	via := ""
 	switch {
 	case s.ElevenLabsAPIKey != "":
-		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, s.ElevenLabsVoiceID, out)
+		voice := voiceFor(s, p.Lang)
+		if sc.VoiceID != "" {
+			voice = sc.VoiceID
+		}
+		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, out)
+		via = "elevenlabs"
 		if err != nil {
 			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
+			via = ""
 			if s.FallbackVoice {
-				err = googleTTS(sc.Text, out)
+				err = googleTTSLang(sc.Text, out, p.Lang)
+				via = "google"
 			}
 		}
 	case s.FallbackVoice:
-		err = googleTTS(sc.Text, out)
+		err = googleTTSLang(sc.Text, out, p.Lang)
+		via = "google"
 	default:
 		err = fmt.Errorf("no voice provider configured")
+	}
+	if err == nil {
+		switch via {
+		case "elevenlabs":
+			st.update(p, func() {
+				p.use().ElevenChars += len([]rune(sc.Text))
+				p.use().ElevenScenes++
+			})
+		case "google":
+			st.update(p, func() { p.use().LocalTTSScenes++ })
+		}
 	}
 
 	if err != nil {
@@ -49,7 +70,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 		silence(out, d)
 		return
 	}
-	d, perr := probeDuration(out)
+	d, perr := ffx.ProbeDuration(out)
 	if perr != nil {
 		d = estimateDuration(sc.Text)
 	}
@@ -65,7 +86,7 @@ func estimateDuration(text string) float64 {
 }
 
 func silence(out string, seconds float64) {
-	run("ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+	ffx.Run("ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
 		"-t", fmt.Sprintf("%.3f", seconds), out)
 }
 
@@ -80,13 +101,13 @@ func elevenLabsTTS(text, key, voiceID, out string) error {
 		"model_id": "eleven_multilingual_v2",
 	})
 	req, err := http.NewRequest("POST",
-		"https://api.elevenlabs.io/v1/text-to-speech/"+voiceID, bytes.NewReader(body))
+		elBase+"/text-to-speech/"+voiceID, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("xi-api-key", key)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := ffx.HTTPDo(req)
 	if err != nil {
 		return err
 	}
@@ -106,10 +127,15 @@ func elevenLabsTTS(text, key, voiceID, out string) error {
 
 // googleTTS is the free fallback: translate TTS in <=200 char chunks,
 // stitched through ffmpeg.
-func googleTTS(text, out string) error {
-	lang := "en"
-	if arabicRe.MatchString(text) {
-		lang = "ar"
+func googleTTS(text, out string) error { return googleTTSLang(text, out, "") }
+
+// googleTTSLang speaks in lang ("" = detect Arabic, else English).
+func googleTTSLang(text, out, lang string) error {
+	if lang == "" {
+		lang = "en"
+		if arabicRe.MatchString(text) {
+			lang = "ar"
+		}
 	}
 	chunks := chunkText(text, 180)
 	var parts []string
@@ -121,7 +147,7 @@ func googleTTS(text, out string) error {
 			return err
 		}
 		req.Header.Set("User-Agent", "Mozilla/5.0")
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := ffx.HTTPDo(req)
 		if err != nil {
 			return err
 		}
@@ -148,7 +174,7 @@ func googleTTS(text, out string) error {
 		}
 	}()
 	if len(parts) == 1 {
-		return run("ffmpeg", "-y", "-i", parts[0], "-ar", "44100", out)
+		return ffx.Run("ffmpeg", "-y", "-i", parts[0], "-ar", "44100", out)
 	}
 	list, err := filepath.Abs(out + ".list")
 	if err != nil {
@@ -162,7 +188,7 @@ func googleTTS(text, out string) error {
 		return err
 	}
 	defer os.Remove(list)
-	return run("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list, "-ar", "44100", out)
+	return ffx.Run("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list, "-ar", "44100", out)
 }
 
 // chunkText splits at sentence punctuation into <=max-rune chunks,

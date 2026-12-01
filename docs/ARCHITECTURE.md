@@ -1,0 +1,114 @@
+# Architecture
+
+FrameForge is one Go binary. It serves a dashboard, and it turns a written
+script into a narrated video with ffmpeg. There is no database and no build
+step for the front end: the dashboard files are embedded into the binary.
+
+```
+cmd/frameforge/     the main function: flags, store, server, listen
+internal/app/       everything the product does (one package)
+internal/ffx/       outside-world helpers: ffmpeg, HTTP, files
+web/                dashboard assets, embedded into the binary
+docs/               this file
+```
+
+## cmd/frameforge
+
+`main.go` only wires things up: parse `-addr`, `-data`, `-demo`, open the
+store, warn about missing ffmpeg, start the HTTP server. Every behaviour lives
+in `internal/app`, so the entry point stays readable.
+
+## internal/app
+
+One package, many files, each file one responsibility. They all share the same
+`Store`, so a feature can call another feature without import gymnastics.
+
+### State
+
+| File | What it owns |
+| --- | --- |
+| `store.go` | `Store`, `Project`, `Scene`; loading and saving `data/projects.json`; per-project folders; scene logs |
+| `settings.go` | `Settings`: defaults, normalization, masked view for the API, secret merging on save |
+| `queue.go` | the worker: one project at a time, in order |
+| `manage.go` | editing a project while it is not running: cancel, delete, scene edits |
+| `demo.go` | the `-demo` seed project |
+
+### Render pipeline
+
+`pipeline.go` is the orchestrator: plan → assets → voice → render → done.
+Each stage is its own file.
+
+| File | Stage |
+| --- | --- |
+| `gemini.go` | scene planning with Gemini, or one scene per line without a key |
+| `visuals.go` | stock footage from Pexels/Pixabay, the cache, colour cards, per-scene uploads |
+| `voice.go` | narration per scene: ElevenLabs, Google TTS fallback, or timed silence |
+| `captions.go` | caption styles (classic, karaoke, word, box) and the ASS/SRT they need |
+| `srt.go` | subtitle file building |
+| `length.go` | per-scene minimum on-screen length |
+| `music.go` | background music, ducking under speech |
+| `moodmusic.go` | music that changes by scene mood |
+| `branding.go` | logo watermark, intro and outro |
+| `preview.go` | fast low-res preview of a scene or the whole video |
+| `report.go` | per-video usage counters and the rough cost report |
+
+### HTTP and the dashboard
+
+| File | What it serves |
+| --- | --- |
+| `server.go` | every core route (`/api/projects`, scenes, settings, publish) and the view structs |
+| `extras.go` | the extension point: features register routes from `init()`, and their `ui_*.js` files are served together as `/static/ui.js` |
+| `upload.go` | per-scene media uploads |
+| `style_routes.go` | templates and saved style presets |
+| `fonts_routes.go` | font install, upload, delete |
+| `httpx.go` | `CheckTools`, the one startup check the entry point needs |
+
+### Features
+
+| File | Feature |
+| --- | --- |
+| `analyze.go` | hook strength and scene split suggestions |
+| `translate.go` | translated copies of a project per language |
+| `voices.go` | ElevenLabs voice list, preview, cloning |
+| `scriptgen.go` | script generation from an idea or an article link |
+| `style.go` | templates and presets as data |
+| `fonts.go` | font discovery and the recommended Arabic fonts |
+| `publish.go` | YouTube and TikTok upload |
+| `watch.go` | watch folder: drop a script, it queues itself |
+
+Tests sit next to the code they test (`*_test.go`), and they use the same
+helpers as production code: `newTestServer` starts a real store in a temp dir
+with the real routes, so a test exercises the HTTP path, not a mock.
+
+## internal/ffx
+
+Everything that touches the outside world, with no knowledge of projects or
+scenes: `Run` (ffmpeg with a timeout and a stderr tail), `ProbeDuration`,
+`HTTPDo` (retries on 429 and 5xx), `Download`, `CopyFile`,
+`WriteFileAtomic`, `RandID`, `CheckTools`. Keeping it separate means the
+pipeline can be read as intent, not process plumbing, and the helpers can be
+tested on their own.
+
+## web
+
+`dashboard.html`, `style.css`, `app.js`, `logo.svg` and one `ui_<feature>.js`
+per extra feature. `web/assets.go` embeds them (`//go:embed`), so
+`go build` produces a binary that carries its own dashboard. `app.js` renders
+the pages and talks to the JSON API; each `ui_*.js` adds one feature's
+controls to an existing view and is wrapped in its own function scope by
+`extras.go` so names cannot collide.
+
+## Data on disk
+
+```
+data/
+  settings.json     keys and defaults (0600)
+  projects.json     the project list and scene metadata
+  projects/<id>/    media, narration, captions, output.mp4
+  brand/            logo, intro, outro
+  music/            music library
+  fonts/            uploaded fonts
+  cache/            downloaded stock footage
+```
+
+Nothing outside `data/` is written at runtime.

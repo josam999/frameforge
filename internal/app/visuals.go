@@ -1,11 +1,11 @@
-package main
+package app
 
 import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
+	"frameforge/internal/ffx"
 	"net/http"
 	"net/url"
 	"os"
@@ -59,7 +59,7 @@ func httpGetJSON(u string, headers map[string]string, out interface{}) error {
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := ffx.HTTPDo(req)
 	if err != nil {
 		return err
 	}
@@ -178,28 +178,10 @@ func pixabaySearch(kind, query, key string) (string, error) {
 	return r.Hits[0].WebformatURL, nil
 }
 
-func download(link, path string) error {
-	resp, err := http.Get(link)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download: %s", resp.Status)
-	}
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = io.Copy(f, resp.Body)
-	return err
-}
-
 // fetchSceneAsset fills one scene's Media: stock video first, then photo,
 // then a generated color card. Uses the shared cache when enabled.
 func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
-	s := st.Settings
+	s := st.effective(p)
 	_, h := s.frameSize()
 	vertical := h > 0 && s.Orientation == "vertical"
 	if sc.Keywords == "" {
@@ -242,6 +224,10 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	}
 
 	st.mu.Lock()
+	if sc.ID == "" {
+		sc.ID = ffx.RandID()
+	}
+	tag := sc.ID
 	idx := 0
 	for i, x := range p.Scenes {
 		if x == sc {
@@ -250,18 +236,19 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 		}
 	}
 	st.mu.Unlock()
-	name := fmt.Sprintf("media_%03d%s", idx, ext)
+	name := fmt.Sprintf("media_%s%s", tag, ext)
 
 	if link == "" {
 		// color card fallback
 		w, hh := s.frameSize()
-		name = fmt.Sprintf("media_%03d.png", idx)
+		name = fmt.Sprintf("media_%s.png", tag)
 		if err := colorCard(filepath.Join(p.dir, name), w, hh, idx); err != nil {
 			st.update(p, func() { p.addLog("scene %d: no media found", idx+1) })
 			return
 		}
 		st.update(p, func() {
 			sc.Media, sc.MediaKind = name, "image"
+			p.use().GeneratedCards++
 			p.addLog("scene %d: color card (no stock hit for %q)", idx+1, sc.Keywords)
 		})
 		return
@@ -273,46 +260,41 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 		sum := sha1.Sum([]byte(link))
 		cached = filepath.Join(st.dir, "cache", hex.EncodeToString(sum[:])+ext)
 		if _, err := os.Stat(cached); err == nil {
-			if err := copyFile(cached, dest); err == nil {
+			if err := ffx.CopyFile(cached, dest); err == nil {
 				st.update(p, func() {
 					sc.Media, sc.MediaKind = name, kind
+					if kind == "video" {
+						p.use().StockClips++
+					} else {
+						p.use().StockPhotos++
+					}
 					p.addLog("scene %d: %s %s (cache)", idx+1, kind, sc.Keywords)
 				})
 				return
 			}
 		}
 	}
-	if err := download(link, dest); err != nil {
+	if err := ffx.Download(link, dest); err != nil {
 		st.update(p, func() { p.addLog("scene %d: download failed: %v", idx+1, err) })
 		return
 	}
 	if cached != "" {
-		copyFile(dest, cached)
+		ffx.CopyFile(dest, cached)
 	}
 	st.update(p, func() {
 		sc.Media, sc.MediaKind = name, kind
+		if kind == "video" {
+			p.use().StockClips++
+		} else {
+			p.use().StockPhotos++
+		}
 		p.addLog("scene %d: %s for %q", idx+1, kind, sc.Keywords)
 	})
 }
 
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-	_, err = io.Copy(out, in)
-	return err
-}
-
 func colorCard(path string, w, h, index int) error {
 	color := palette[index%len(palette)]
-	return run("ffmpeg", "-y", "-f", "lavfi",
+	return ffx.Run("ffmpeg", "-y", "-f", "lavfi",
 		"-i", fmt.Sprintf("color=c=%s:s=%dx%d:d=1:r=30", color, w, h),
 		"-frames:v", "1", path)
 }

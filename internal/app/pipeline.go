@@ -1,9 +1,9 @@
-package main
+package app
 
 import (
 	"fmt"
+	"frameforge/internal/ffx"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -17,22 +17,8 @@ var transitions = map[string]bool{
 	"smoothleft": true, "smoothright": true,
 }
 
-func run(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
-	cmd.Stderr = nil // keep the dashboard log clean; errors surface via exit code
-	return cmd.Run()
-}
-
-func probeDuration(path string) (float64, error) {
-	out, err := exec.Command("ffprobe", "-v", "quiet",
-		"-show_entries", "format=duration",
-		"-of", "default=noprint_wrappers=1:nokey=1", path).Output()
-	if err != nil {
-		return 0, err
-	}
-	return strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
-}
-
+// run executes a command and, on failure, returns an error that carries the
+// last lines of its stderr so the dashboard log shows the real reason.
 // runPipeline is the full job: plan -> assets -> voice -> render.
 func (st *Store) runPipeline(p *Project) {
 	defer func() {
@@ -45,33 +31,58 @@ func (st *Store) runPipeline(p *Project) {
 
 	st.update(p, func() {
 		p.Status, p.Error = "planning", ""
+		p.cancelReq = false
 		p.Output = ""
 		p.addLog("run started")
 	})
-	if err := planScenes(st, p); err != nil {
-		st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
-		return
+	// Plan once. Re-runs keep the existing scenes so per-scene edits
+	// (keywords, voice, length) and fetched footage survive.
+	if len(p.Scenes) == 0 {
+		if err := planScenes(st, p); err != nil {
+			st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
+			return
+		}
+	} else {
+		st.update(p, func() { p.addLog("re-run: keeping %d planned scenes", len(p.Scenes)) })
 	}
 	if len(p.Scenes) == 0 {
 		st.update(p, func() { p.Status, p.Error = "failed", "no scenes" })
 		return
 	}
 
+	if st.stopIfCancelled(p) {
+		return
+	}
 	st.update(p, func() { p.Status = "assets" })
 	for _, sc := range p.Scenes {
+		if st.cancelRequested(p) {
+			break
+		}
 		if sc.Media == "" {
 			st.fetchSceneAsset(p, sc)
 		}
 	}
+	if st.stopIfCancelled(p) {
+		return
+	}
 
 	st.update(p, func() { p.Status = "voice" })
 	for i, sc := range p.Scenes {
+		if st.cancelRequested(p) {
+			break
+		}
 		st.narrateScene(p, sc, i)
+	}
+	if st.stopIfCancelled(p) {
+		return
 	}
 	st.update(p, func() { p.addLog("narration ready") })
 
 	st.update(p, func() { p.Status = "rendering" })
 	out, err := st.render(p)
+	if st.stopIfCancelled(p) {
+		return
+	}
 	if err != nil {
 		st.update(p, func() {
 			p.Status, p.Error = "failed", err.Error()
@@ -79,6 +90,7 @@ func (st *Store) runPipeline(p *Project) {
 		})
 		return
 	}
+	st.finishUsage(p, out)
 	st.update(p, func() {
 		p.Status = "done"
 		p.Output = out
@@ -92,7 +104,7 @@ func (st *Store) makeWhoosh() (string, error) {
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
-	err := run("ffmpeg", "-y",
+	err := ffx.Run("ffmpeg", "-y",
 		"-f", "lavfi", "-i", "anoisesrc=color=pink:duration=0.8:amplitude=0.7",
 		"-af", "lowpass=f=1800,"+
 			"afade=t=in:st=0:d=0.25:curve=tri,"+
@@ -126,14 +138,11 @@ func wrapText(s string, width int) string {
 // sceneClip renders one scene's visual track, trimming the interesting part
 // of stock footage (middle segment) to the narration length.
 func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string, error) {
-	s := st.Settings
+	s := st.effective(p)
 	w, h := s.frameSize()
 	pf := s.perf()
 
-	dur := sc.Duration + 0.35
-	if dur < 3 {
-		dur = 3
-	}
+	dur := sceneDur(sc)
 	scenes := p.Scenes
 	_ = scenes
 
@@ -158,12 +167,16 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string,
 			capFile, fontSize, int(float64(h)*0.08))
 	}
 
+	if sc.MediaKind == "video" {
+		// short clips freeze on the last frame instead of ending early
+		vf += fmt.Sprintf(",tpad=stop_mode=clone:stop_duration=%.3f", dur)
+	}
 	media := filepath.Join(p.dir, sc.Media)
 	args := []string{"-y"}
 	if sc.MediaKind == "video" {
 		// trim the middle segment, long clips never play in full
 		ss := 0.0
-		if md, err := probeDuration(media); err == nil && md > dur {
+		if md, err := ffx.ProbeDuration(media); err == nil && md > dur {
 			ss = (md - dur) / 2
 		}
 		args = append(args, "-ss", fmt.Sprintf("%.3f", ss), "-i", media, "-t", fmt.Sprintf("%.3f", dur))
@@ -172,22 +185,34 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string,
 	}
 	args = append(args, "-vf", vf, "-an", "-c:v", "libx264", "-preset", pf.preset,
 		"-crf", strconv.Itoa(pf.crf), out)
-	return out, run("ffmpeg", args...)
+	return out, ffx.Run("ffmpeg", args...)
 }
 
 // render joins the scene clips with xfade transitions and mixes narration,
 // whoosh hits and optional music (with ducking), loudness-normalized.
 func (st *Store) render(p *Project) (string, error) {
-	s := st.Settings
+	out, err := st.renderOnce(p, false)
+	if err != nil && st.effective(p).CaptionsEnabled && st.effective(p).CaptionStyle != capClassic && assAvailable() {
+		st.update(p, func() { p.addLog("styled captions failed (%v), retrying with classic captions", err) })
+		return st.renderOnce(p, true)
+	}
+	return out, err
+}
+
+// renderOnce renders the video. classic forces the old drawtext captions.
+func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
+	s := st.effective(p)
+	useASS := s.CaptionsEnabled && !classic && s.CaptionStyle != capClassic && assAvailable()
 	transition := s.Transition
 	if !transitions[transition] {
 		transition = "fade"
 	}
 	pf := s.perf()
+	ffx.SetThreads(pf.threads)
 
 	n := len(p.Scenes)
 	clips := make([]string, n)
-	captions := s.CaptionsEnabled
+	captions := s.CaptionsEnabled && !useASS
 	for i, sc := range p.Scenes {
 		out, err := st.sceneClip(p, sc, i, captions)
 		if err != nil && captions {
@@ -208,10 +233,7 @@ func (st *Store) render(p *Project) (string, error) {
 	}
 	durs := make([]float64, n)
 	for i, sc := range p.Scenes {
-		d := sc.Duration + 0.35
-		if d < 3 {
-			d = 3
-		}
+		d := sceneDur(sc)
 		durs[i] = d
 		if d/2 < t {
 			t = d / 2
@@ -239,12 +261,16 @@ func (st *Store) render(p *Project) (string, error) {
 			args = append(args, "-i", wsh)
 		}
 	}
-	if s.MusicPath != "" {
+	musicFile := st.musicFile(s)
+	if bed := st.buildMoodBed(p, s, starts, durs, total); bed != "" {
+		musicFile = bed
+	}
+	if musicFile != "" {
 		musicIdx = 2*n + 1
 		if whooshPath == "" {
 			musicIdx = 2 * n
 		}
-		args = append(args, "-i", s.MusicPath)
+		args = append(args, "-i", musicFile)
 	}
 
 	var fc []string
@@ -261,6 +287,36 @@ func (st *Store) render(p *Project) (string, error) {
 			prev = label
 		}
 		vmap = "[vx]"
+	}
+	if useASS {
+		w, h := s.frameSize()
+		font := s.CaptionFont
+		arabic := arabicRe.MatchString(p.Script)
+		if font == "" {
+			var ok bool
+			font, ok = st.defaultCaptionFont(arabic)
+			if !ok {
+				st.update(p, func() {
+					p.addLog("no Arabic font installed: install one in Settings > Fonts or captions may show boxes")
+				})
+			}
+		}
+		assPath := filepath.Join(p.dir, "captions.ass")
+		script := buildASS(p.Scenes, starts, durs, capOpts{W: w, H: h, Style: s.CaptionStyle, Font: font,
+			Size: s.CaptionFontSize, Color: s.CaptionColor, Highlight: s.CaptionHighlight})
+		if err := os.WriteFile(assPath, []byte(script), 0o644); err != nil {
+			return "", err
+		}
+		f := "ass=filename=" + ffEscape(assPath)
+		if _, err := os.Stat(st.fontsDir()); err == nil {
+			f += ":fontsdir=" + ffEscape(st.fontsDir())
+		}
+		in := "[0:v]"
+		if n > 1 {
+			in = "[vx]"
+		}
+		fc = append(fc, in+f+"[vout]")
+		vmap = "[vout]"
 	}
 
 	duck := s.MusicDuck && musicIdx >= 0
@@ -300,14 +356,16 @@ func (st *Store) render(p *Project) (string, error) {
 		}
 		fc = append(fc, fmt.Sprintf("[%d:a]volume=%.2f,atrim=0:%.3f,afade=t=out:st=%.3f:d=2[mus]",
 			musicIdx, vol, total, fadeSt))
-		mix = append(mix, "[mus]")
+		if !duck { // when ducking, [mus] feeds the sidechain and only [musd] is mixed
+			mix = append(mix, "[mus]")
+		}
 	}
 
 	if duck {
 		// duck the music under the narration: sidechain compress [mus] by [key]
 		fc = append(fc, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0[key]",
 			strings.Join(keyMix, ""), len(keyMix)))
-		fc = append(fc, "[mus][key]sidechaincompress=threshold=0.02:ratio=6:attack=25:release=500[musd]")
+		fc = append(fc, "[mus][key]"+duckPreset(s.DuckPreset).filter()+"[musd]")
 		mix = append(mix, "[musd]")
 	}
 	fc = append(fc, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0[mix]",
@@ -320,9 +378,14 @@ func (st *Store) render(p *Project) (string, error) {
 		"-map", vmap, "-map", "[aout]",
 		"-c:v", "libx264", "-preset", pf.preset, "-crf", strconv.Itoa(pf.crf),
 		"-c:a", "aac", "-b:a", "160k",
+		"-movflags", "+faststart",
 		"-t", fmt.Sprintf("%.3f", total), outPath)
-	if err := run("ffmpeg", args...); err != nil {
+	if err := ffx.Run("ffmpeg", args...); err != nil {
 		return "", err
 	}
+	if sn, err := writeSRT(p, starts, durs); err == nil {
+		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
+	}
+	st.applyBranding(p, outPath, s)
 	return outName, nil
 }
