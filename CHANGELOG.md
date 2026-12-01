@@ -20,5 +20,8 @@ PRs are stacked. Merge in order, 1 to 21.
 16. Voice picker in Settings, ElevenLabs voice cloning, default voice per language
 17. Music that changes by scene mood (mood-tagged tracks, crossfaded bed)
 18. Script analysis: hook strength in the first 3 seconds, scene split suggestions
+19. Branding: logo watermark plus fixed intro/outro on every video, per-project switch
+20. Watch folder: drop a .txt/.md script and it queues itself, done/failed folders
+21. Per-video report: duration, services used, rough cost per service
 
 All API keys are entered in the Settings page and stored in data/settings.json (0600).
