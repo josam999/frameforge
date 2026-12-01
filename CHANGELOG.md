@@ -1,6 +1,6 @@
 # Changelog
 
-PRs are stacked. Merge in order, 1 to 13.
+PRs are stacked. Merge in order, 1 to 14.
 
 1. SRT export, per-scene ElevenLabs voice, re-run keeps scenes
 2. Batch queue and worker
@@ -15,5 +15,6 @@ PRs are stacked. Merge in order, 1 to 13.
 11. Fast low-res preview (scene or whole video)
 12. Direct upload to YouTube and TikTok (needs OAuth keys in Settings)
 13. UI polish: stage progress bar, clearer error box, this changelog
+14. Phone/Termux profile (480p, thread cap), mobile layout fixes found in a browser check, README rewrite
 
 All API keys are entered in the Settings page and stored in data/settings.json (0600).
