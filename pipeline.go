@@ -48,9 +48,15 @@ func (st *Store) runPipeline(p *Project) {
 		p.Output = ""
 		p.addLog("run started")
 	})
-	if err := planScenes(st, p); err != nil {
-		st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
-		return
+	// Plan once. Re-runs keep the existing scenes so per-scene edits
+	// (keywords, voice, length) and fetched footage survive.
+	if len(p.Scenes) == 0 {
+		if err := planScenes(st, p); err != nil {
+			st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
+			return
+		}
+	} else {
+		st.update(p, func() { p.addLog("re-run: keeping %d planned scenes", len(p.Scenes)) })
 	}
 	if len(p.Scenes) == 0 {
 		st.update(p, func() { p.Status, p.Error = "failed", "no scenes" })
@@ -130,10 +136,7 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string,
 	w, h := s.frameSize()
 	pf := s.perf()
 
-	dur := sc.Duration + 0.35
-	if dur < 3 {
-		dur = 3
-	}
+	dur := sceneDur(sc)
 	scenes := p.Scenes
 	_ = scenes
 
@@ -158,6 +161,10 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string,
 			capFile, fontSize, int(float64(h)*0.08))
 	}
 
+	if sc.MediaKind == "video" {
+		// short clips freeze on the last frame instead of ending early
+		vf += fmt.Sprintf(",tpad=stop_mode=clone:stop_duration=%.3f", dur)
+	}
 	media := filepath.Join(p.dir, sc.Media)
 	args := []string{"-y"}
 	if sc.MediaKind == "video" {
@@ -208,10 +215,7 @@ func (st *Store) render(p *Project) (string, error) {
 	}
 	durs := make([]float64, n)
 	for i, sc := range p.Scenes {
-		d := sc.Duration + 0.35
-		if d < 3 {
-			d = 3
-		}
+		d := sceneDur(sc)
 		durs[i] = d
 		if d/2 < t {
 			t = d / 2
