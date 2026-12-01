@@ -128,3 +128,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 .scene .text-edit { min-height: 64px; margin-bottom: 8px; }
 .scene button:disabled, .project-head button:disabled { opacity: .5; cursor: not-allowed; }
+
+.muted { color: var(--muted); font-size: 13px; }
+.small-select { width: auto; padding: 6px 10px; font-size: 13px; }
