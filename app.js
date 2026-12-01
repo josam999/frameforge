@@ -93,6 +93,9 @@ function renderProject(p) {
   const dl = $("#download-link");
   if (p.output_url) { dl.classList.remove("hidden"); dl.href = p.output_url; }
   else dl.classList.add("hidden");
+  const sl = $("#srt-link");
+  if (p.srt_url) { sl.classList.remove("hidden"); sl.href = p.srt_url; }
+  else sl.classList.add("hidden");
   const logWrap = $("#p-log-wrap");
   if (p.log && p.log.length) {
     logWrap.classList.remove("hidden");
@@ -117,6 +120,10 @@ function renderProject(p) {
           <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
           <button class="btn small secondary">إعادة البحث</button>
         </div>
+        <div class="row">
+          <input class="voice" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
+          <button class="btn small secondary voice-save">حفظ الصوت</button>
+        </div>
       </div>`;
     d.querySelector(".text").textContent = s.text;
     const kw = d.querySelector(".kw");
@@ -129,6 +136,16 @@ function renderProject(p) {
       });
       toast("بيجيب مقطع جديد...");
       openProject(p.id);
+    };
+    const vi = d.querySelector(".voice");
+    vi.value = s.voice_id || "";
+    d.querySelector(".voice-save").onclick = async () => {
+      await api(`/api/projects/${p.id}/scenes/${i}/voice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice_id: vi.value }),
+      });
+      toast("اتحفظ، هيتطبق في التشغيل الجاي");
     };
     sc.appendChild(d);
   });
