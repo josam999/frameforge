@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // Settings is everything the dashboard settings page controls.
@@ -75,7 +76,7 @@ func saveSettings(dir string, s Settings) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "settings.json"), b, 0o600)
+	return writeFileAtomic(filepath.Join(dir, "settings.json"), b, 0o600)
 }
 
 // perfSpec maps the performance profile to concrete ffmpeg costs.
@@ -118,4 +119,89 @@ func (s Settings) frameSize() (int, int) {
 		}
 		return 720, 1280
 	}
+}
+
+const maskPrefix = "••••"
+
+// maskKey hides all but the last 4 characters of a secret.
+func maskKey(k string) string {
+	if k == "" {
+		return ""
+	}
+	r := []rune(k)
+	if len(r) <= 4 {
+		return maskPrefix
+	}
+	return maskPrefix + string(r[len(r)-4:])
+}
+
+// masked is the copy of the settings sent to the browser: API keys never
+// leave the device in clear text, even when the dashboard is opened from
+// another device on the network.
+func (s Settings) masked() Settings {
+	s.GeminiAPIKey = maskKey(s.GeminiAPIKey)
+	s.PexelsAPIKey = maskKey(s.PexelsAPIKey)
+	s.PixabayAPIKey = maskKey(s.PixabayAPIKey)
+	s.ElevenLabsAPIKey = maskKey(s.ElevenLabsAPIKey)
+	return s
+}
+
+// keepSecret returns the stored key when the browser sent the mask back
+// unchanged, so saving the page does not wipe keys. An empty value clears it.
+func keepSecret(sent, old string) string {
+	if strings.HasPrefix(sent, maskPrefix) {
+		return old
+	}
+	return strings.TrimSpace(sent)
+}
+
+// mergeSecrets applies keepSecret to every key field.
+func (s *Settings) mergeSecrets(old Settings) {
+	s.GeminiAPIKey = keepSecret(s.GeminiAPIKey, old.GeminiAPIKey)
+	s.PexelsAPIKey = keepSecret(s.PexelsAPIKey, old.PexelsAPIKey)
+	s.PixabayAPIKey = keepSecret(s.PixabayAPIKey, old.PixabayAPIKey)
+	s.ElevenLabsAPIKey = keepSecret(s.ElevenLabsAPIKey, old.ElevenLabsAPIKey)
+}
+
+// normalize clamps values to ranges the pipeline can handle.
+func (s *Settings) normalize() {
+	if !transitions[s.Transition] {
+		s.Transition = "fade"
+	}
+	if s.TransitionDuration < 0.2 || s.TransitionDuration > 3 {
+		s.TransitionDuration = 0.6
+	}
+	switch s.Orientation {
+	case "vertical", "horizontal", "square":
+	default:
+		s.Orientation = "vertical"
+	}
+	switch s.PerformanceProfile {
+	case "auto", "low", "high":
+	default:
+		s.PerformanceProfile = "auto"
+	}
+	switch s.DuckPreset {
+	case "light", "medium", "strong":
+	default:
+		s.DuckPreset = "medium"
+	}
+	s.SfxVolume = clampF(s.SfxVolume, 0, 2, 0.5)
+	s.MusicVolume = clampF(s.MusicVolume, 0, 2, 0.18)
+	if s.CaptionFontSize < 0 || s.CaptionFontSize > 200 {
+		s.CaptionFontSize = 0
+	}
+	s.GeminiModel = strings.TrimSpace(s.GeminiModel)
+	if s.GeminiModel == "" {
+		s.GeminiModel = "gemini-2.0-flash"
+	}
+	s.ElevenLabsVoiceID = strings.TrimSpace(s.ElevenLabsVoiceID)
+	s.MusicPath = strings.TrimSpace(s.MusicPath)
+}
+
+func clampF(v, lo, hi, def float64) float64 {
+	if v != v || v < lo || v > hi { // NaN or out of range
+		return def
+	}
+	return v
 }
