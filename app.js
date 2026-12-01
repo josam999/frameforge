@@ -22,10 +22,13 @@ document.querySelectorAll("nav button").forEach((b) =>
 function toast(msg) {
   const t = document.createElement("div");
   t.className = "toast";
-  t.textContent = msg;
+  t.innerHTML = `<svg class="ic ic-sm"><use href="#i-check"/></svg><span></span>`;
+  t.querySelector("span").textContent = msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2500);
+  setTimeout(() => t.remove(), 2800);
 }
+
+const icon = (name, cls = "ic") => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -44,11 +47,25 @@ function badge(status) {
   return `<span class="badge ${cls}">${STATUS_AR[status] || status}</span>`;
 }
 
+function skeletons(n = 3) {
+  return Array.from({ length: n }, () =>
+    `<div class="skel"><div class="box thumb"></div><div class="box line"></div><div class="box line short"></div></div>`).join("");
+}
+
 async function loadProjects() {
-  const list = await api("/api/projects");
   const el = $("#projects-list");
+  el.innerHTML = skeletons();
+  const list = await api("/api/projects");
+  const sub = $("#projects-sub");
+  if (sub) sub.textContent = list.length
+    ? `${list.length} مشروع · كل فيديو من سكريبت لمشهد جاهز للنشر.`
+    : "كل فيديو من سكريبت لمشهد جاهز للنشر.";
   if (!list.length) {
-    el.innerHTML = `<div class="empty">لسه مفيش مشاريع. ابدأ من "مشروع جديد".</div>`;
+    el.innerHTML = `<div class="empty">${icon("film", "ic")}
+      <div><b>لسه مفيش مشاريع</b><div>ابدأ بسكريبت صغير وجرّب المشروع كله في دقيقة.</div></div>
+      <button class="btn small" id="empty-new">${icon("plus", "ic ic-sm")} مشروع جديد</button></div>`;
+    const b = el.querySelector("#empty-new");
+    if (b) b.onclick = () => show("new");
     return;
   }
   el.innerHTML = "";
@@ -59,10 +76,10 @@ async function loadProjects() {
       ? (p.thumb_kind === "video"
         ? `<video src="${p.thumb}" muted preload="metadata"></video>`
         : `<img src="${p.thumb}" alt="">`)
-      : "";
+      : `<div class="ph">${icon("film")}</div>`;
     c.innerHTML = `<div class="thumb">${thumb}</div>
-      <h3></h3>
-      <div class="meta"><span>${p.scenes} مشهد</span>${badge(p.status)}</div>`;
+      <div class="body"><h3></h3>
+      <div class="meta"><span>${p.scenes} مشهد</span>${badge(p.status)}</div></div>`;
     c.querySelector("h3").textContent = p.title;
     c.onclick = () => openProject(p.id);
     el.appendChild(c);
@@ -86,13 +103,19 @@ async function openProject(id) {
 }
 
 const STAGES = ["planning", "assets", "voice", "rendering"];
+const STAGE_AR = { planning: "تخطيط", assets: "مقاطع", voice: "صوت", rendering: "مونتاج" };
 function renderProgress(p) {
-  const bar = $("#p-progress"), err = $("#p-error");
+  const bar = $("#p-progress"), err = $("#p-error"), chips = $("#p-stages");
   const idx = STAGES.indexOf(p.status);
-  bar.classList.toggle("hidden", idx < 0 && p.status !== "queued");
-  $("#p-progress-bar").style.width = (idx < 0 ? 5 : ((idx + 1) / STAGES.length) * 100) + "%";
+  const busy = idx >= 0 || p.status === "queued";
+  bar.classList.toggle("hidden", !busy);
+  $("#p-progress-bar").style.width = (idx < 0 ? 6 : ((idx + 1) / STAGES.length) * 100) + "%";
+  chips.classList.toggle("hidden", !busy);
+  chips.innerHTML = STAGES.map((s, i) =>
+    `<span class="stage ${i < idx ? "past" : i === idx ? "active" : ""}"><span class="dot"></span>${STAGE_AR[s]}</span>`).join("");
   err.classList.toggle("hidden", !(p.status === "failed" && p.error));
-  err.textContent = p.error ? "حصل خطأ: " + p.error : "";
+  err.innerHTML = p.error ? icon("alert", "ic") + "<div></div>" : "";
+  if (p.error) err.querySelector("div").textContent = "حصل خطأ: " + p.error;
 }
 
 function renderProject(p) {
@@ -130,33 +153,33 @@ function renderProject(p) {
       ? (s.media_kind === "video"
         ? `<video src="${s.media_url}" controls muted preload="metadata"></video>`
         : `<img src="${s.media_url}" alt="">`)
-      : `<div class="empty" style="padding:20px">لسه</div>`;
+      : `<div class="ph">${icon("image", "ic-lg")}</div>`;
     d.innerHTML = `<div class="media">${media}</div>
       <div>
-        <div class="num">مشهد ${i + 1}${s.duration ? " · " + s.duration.toFixed(1) + " ث" : ""}</div>
+        <div class="num"><b>مشهد ${i + 1}</b>${s.duration ? `<span>${s.duration.toFixed(1)} ث</span>` : ""}</div>
         <textarea class="text-edit" rows="2"></textarea>
         <div class="row">
-          <button class="btn small secondary text-save">حفظ النص</button>
-          <button class="btn small secondary up" title="فوق">↑</button>
-          <button class="btn small secondary down" title="تحت">↓</button>
-          <button class="btn small secondary del">حذف المشهد</button>
-          <button class="btn small secondary prev">معاينة المشهد</button>
+          <button class="btn small secondary text-save">${icon("save", "ic ic-sm")} حفظ النص</button>
+          <button class="btn small secondary icon-only up" title="فوق">${icon("arrow-up", "ic ic-sm")}</button>
+          <button class="btn small secondary icon-only down" title="تحت">${icon("arrow-down", "ic ic-sm")}</button>
+          <button class="btn small secondary prev">${icon("eye", "ic ic-sm")} معاينة</button>
+          <button class="btn small secondary del">${icon("trash", "ic ic-sm")} حذف</button>
         </div>
         <div class="row">
           <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
-          <button class="btn small secondary">إعادة البحث</button>
+          <button class="btn small secondary">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
         </div>
         <div class="row">
           <input class="voice" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
-          <button class="btn small secondary voice-save">حفظ الصوت</button>
+          <button class="btn small secondary voice-save">${icon("mic", "ic ic-sm")} حفظ الصوت</button>
         </div>
         <div class="row">
           <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)">
-          <button class="btn small secondary len-save">حفظ المدة</button>
+          <button class="btn small secondary len-save">${icon("clock", "ic ic-sm")} حفظ المدة</button>
         </div>
         <div class="row">
           <input class="own-media" type="file" accept="video/*,image/*">
-          <button class="btn small secondary own-save">استخدم ملفي</button>
+          <button class="btn small secondary own-save">${icon("upload", "ic ic-sm")} استخدم ملفي</button>
         </div>
       </div>`;
     const te = d.querySelector(".text-edit");
@@ -375,7 +398,7 @@ async function showPreview(btn, path) {
     if (!v) {
       v = document.createElement("video");
       v.id = "preview-video"; v.controls = true;
-      v.style.cssText = "position:fixed;bottom:12px;left:12px;max-height:50vh;max-width:90vw;z-index:50;background:#000;border-radius:8px";
+      v.style.cssText = "position:fixed;bottom:12px;left:12px;max-height:50vh;max-width:90vw;z-index:50;background:#000;border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.45)";
       document.body.appendChild(v);
     }
     v.src = r.url + "?t=" + Date.now();
@@ -526,6 +549,8 @@ $("#save-settings").onclick = async () => {
   });
   toast("اتحفظت الإعدادات");
 };
+
+$("#new-project-btn").onclick = () => { loadStyles(); show("new"); };
 
 // initial route
 (async () => {
