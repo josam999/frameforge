@@ -12,7 +12,7 @@ import (
 // English stock-footage keywords. Without a key or with Gemini off, each
 // non-empty line becomes a scene with keywords extracted locally.
 func planScenes(st *Store, p *Project) error {
-	s := st.Settings
+	s := st.effective(p)
 	if !s.UseGemini || s.GeminiAPIKey == "" {
 		st.update(p, func() { p.addLog("Gemini off or no key: one scene per line") })
 		return planByLines(p)
