@@ -102,17 +102,41 @@ async function openProject(id) {
   }
 }
 
-const STAGES = ["planning", "assets", "voice", "rendering"];
-const STAGE_AR = { planning: "تخطيط", assets: "مقاطع", voice: "صوت", rendering: "مونتاج" };
+const STAGES = ["planning", "assets", "voice", "clips", "mix", "brand"];
+const STAGE_AR = { planning: "تخطيط", assets: "مقاطع", voice: "صوت", clips: "مشاهد", mix: "مونتاج", brand: "براندينج" };
+// text inside a stage chip: counts, how many came from the cache, % of the long pass
+function stageText(s) {
+  let t = STAGE_AR[s.name];
+  if (s.state === "skipped") return t + " (اتخطى)";
+  if (s.total > 1 && s.state !== "pending") t += ` ${s.done}/${s.total}`;
+  if (s.name === "mix" && s.state === "active" && s.pct > 0) t += ` ${s.pct}%`;
+  if (s.reused > 0 && s.total > 1) t += ` · ${s.reused} من الكاش`;
+  else if (s.reused > 0 && s.state === "done") t += " · من الكاش";
+  return t;
+}
 function renderProgress(p) {
-  const bar = $("#p-progress"), err = $("#p-error"), chips = $("#p-stages");
-  const idx = STAGES.indexOf(p.status);
-  const busy = idx >= 0 || p.status === "queued";
-  bar.classList.toggle("hidden", !busy);
-  $("#p-progress-bar").style.width = (idx < 0 ? 6 : ((idx + 1) / STAGES.length) * 100) + "%";
-  chips.classList.toggle("hidden", !busy);
-  chips.innerHTML = STAGES.map((s, i) =>
-    `<span class="stage ${i < idx ? "past" : i === idx ? "active" : ""}"><span class="dot"></span>${STAGE_AR[s]}</span>`).join("");
+  const bar = $("#p-progress"), err = $("#p-error"), chips = $("#p-stages"), note = $("#p-stage-note");
+  const stages = p.stages && p.stages.length ? p.stages
+    : STAGES.map((n) => ({ name: n, state: "pending", done: 0, total: 0, reused: 0, pct: 0 }));
+  const busy = working(p.status);
+  const stopped = !busy && p.status !== "done" && stages.some((s) => s.state === "stopped" || s.state === "failed");
+  const show = busy || stopped;
+  bar.classList.toggle("hidden", !show);
+  $("#p-progress-bar").style.width = (show ? Math.max(p.percent || 0, busy ? 4 : 0) : 0) + "%";
+  chips.classList.toggle("hidden", !show);
+  chips.innerHTML = stages.map((s) => {
+    const cls = s.state === "done" || s.state === "skipped" ? "past" : s.state === "active" ? "active"
+      : s.state === "stopped" || s.state === "failed" ? "stopped" : "";
+    return `<span class="stage ${cls}" data-stage="${s.name}" data-state="${s.state}"><span class="dot"></span>${stageText(s)}</span>`;
+  }).join("");
+  note.classList.toggle("hidden", !show);
+  if (busy) {
+    const cur = stages.find((s) => s.state === "active");
+    note.textContent = (p.percent || 0) + "% خلصت" + (cur ? " · دلوقتي: " + STAGE_AR[cur.name] : "");
+  } else if (stopped) {
+    const cur = stages.find((s) => s.state === "stopped" || s.state === "failed");
+    note.textContent = "وقفت عند: " + STAGE_AR[cur.name] + ". اللي خلص متخزن، دوس تشغيل وهتكمل من عنده.";
+  }
   err.classList.toggle("hidden", !(p.status === "failed" && p.error));
   err.innerHTML = p.error ? icon("alert", "ic") + "<div></div>" : "";
   if (p.error) err.querySelector("div").textContent = "حصل خطأ: " + p.error;
@@ -534,7 +558,24 @@ async function loadSettings() {
     if (el.type === "checkbox") el.checked = !!s[k];
     else el.value = s[k] ?? "";
   });
+  loadHW(false);
 }
+
+// hardware-encoder test result (tested on this device, not guaranteed elsewhere)
+async function loadHW(retest) {
+  const box = $("#hw-info");
+  if (!box) return;
+  box.textContent = "...";
+  const v = await api("/api/encoders" + (retest ? "/test" : ""), retest ? { method: "POST" } : undefined);
+  let line;
+  if (!v.tested) line = "لسه متجربش. دوس اختبر جهازي.";
+  else if (v.working && !v.failed) line = "اشتغل على جهازك: " + v.working;
+  else if (v.failed) line = "فشل وقت المونتاج فرجع للتشفير العادي.";
+  else if (v.listed.length) line = "موجود في ffmpeg (" + v.listed.join(", ") + ") بس التجربة فشلت على جهازك.";
+  else line = "مفيش تشفير هاردوير في ffmpeg بتاعك، هيشتغل بالتشفير العادي.";
+  box.textContent = line + " — " + v.note;
+}
+$("#hw-test").onclick = () => loadHW(true);
 
 $("#save-settings").onclick = async () => {
   const s = await api("/api/settings");

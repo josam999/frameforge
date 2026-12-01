@@ -62,6 +62,8 @@ Nothing is read from environment variables or the code. Open **Settings** in the
 - `.srt` export
 - Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
 - Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
+- Staged, resumable rendering: scene clips and narration are cached per scene, so a stopped render continues where it stopped and editing one scene re-renders only that scene. Per-stage progress (with how many came from the cache) shows in the dashboard
+- Optional hardware video encoding (Settings > Performance): tested on your device, falls back to the normal encoder if it fails. It is not supported everywhere
 - Voice picker and ElevenLabs voice cloning, with a default voice per language (narration language only, there is no translation feature)
 - Music that follows the scene mood (tag each track, the bed crossfades by mood)
 - Script analysis: scores the hook in the first 3 seconds and suggests a scene split

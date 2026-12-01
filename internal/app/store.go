@@ -28,23 +28,24 @@ type Scene struct {
 
 // Project is one video job with its pipeline state.
 type Project struct {
-	ID        string      `json:"id"`
-	Title     string      `json:"title"`
-	Script    string      `json:"script"`
-	CreatedAt time.Time   `json:"created_at"`
-	Status    string      `json:"status"` // draft planning assets voice rendering done failed
-	Error     string      `json:"error,omitempty"`
-	Log       []string    `json:"log"`
-	Scenes    []*Scene    `json:"scenes"`
-	Output    string      `json:"output,omitempty"`
-	Subtitles string      `json:"subtitles,omitempty"`
-	Style     *Style      `json:"style,omitempty"` // template/preset on top of global settings; nil = global
-	StyleName string      `json:"style_name,omitempty"`
-	Captions  *CaptionCfg `json:"captions,omitempty"`   // per-project caption override; nil = use the global caption settings
-	BrandOff  bool        `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
-	MoodMusic bool        `json:"mood_music,omitempty"` // switch music track by scene mood
-	Lang      string      `json:"lang,omitempty"`       // output language code, empty = as written
-	Usage     *Usage      `json:"usage,omitempty"`      // per-video service usage for the report
+	ID        string                `json:"id"`
+	Title     string                `json:"title"`
+	Script    string                `json:"script"`
+	CreatedAt time.Time             `json:"created_at"`
+	Status    string                `json:"status"` // draft planning assets voice rendering done failed
+	Error     string                `json:"error,omitempty"`
+	Log       []string              `json:"log"`
+	Scenes    []*Scene              `json:"scenes"`
+	Output    string                `json:"output,omitempty"`
+	Subtitles string                `json:"subtitles,omitempty"`
+	Style     *Style                `json:"style,omitempty"` // template/preset on top of global settings; nil = global
+	StyleName string                `json:"style_name,omitempty"`
+	Captions  *CaptionCfg           `json:"captions,omitempty"`   // per-project caption override; nil = use the global caption settings
+	BrandOff  bool                  `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
+	MoodMusic bool                  `json:"mood_music,omitempty"` // switch music track by scene mood
+	Lang      string                `json:"lang,omitempty"`       // output language code, empty = as written
+	Usage     *Usage                `json:"usage,omitempty"`      // per-video service usage for the report
+	Progress  map[string]*StageProg `json:"progress,omitempty"`   // per-stage progress of the last run
 
 	dir string
 
@@ -73,6 +74,7 @@ type Store struct {
 	Settings Settings
 	Projects map[string]*Project
 	queue    chan *Project
+	hw       hwState // hardware-encoder test result
 }
 
 func OpenStore(dir string) (*Store, error) {
@@ -97,6 +99,7 @@ func OpenStore(dir string) (*Store, error) {
 		p.dir = filepath.Join(dir, "projects", e.Name())
 		if isWorking(p.Status) { // interrupted run
 			p.Status = "draft"
+			p.markActive("stopped") // finished scene clips and narration stay cached; Run resumes
 			p.addLog("previous run was interrupted; back to draft")
 		}
 		st.Projects[p.ID] = &p

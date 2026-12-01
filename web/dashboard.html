@@ -129,6 +129,7 @@
 
   <div id="p-progress" class="progress hidden"><div id="p-progress-bar"></div></div>
   <div id="p-stages" class="stages hidden"></div>
+  <div id="p-stage-note" class="stage-note hidden"></div>
   <div id="p-error" class="errbox hidden"></div>
 
   <div class="toolbar">
@@ -320,6 +321,11 @@
         <option value="phone">موبايل / Termux (أخف حاجة، 480p، استهلاك رام قليل)</option>
         <option value="high">جهاز قوي (أعلى جودة، 1080p)</option>
       </select></div>
+    <div class="switchrow"><div>تشفير الفيديو بالهاردوير لو متاح (أسرع وأخف على المعالج)</div>
+      <label class="switch"><input type="checkbox" data-set="hw_encode"><span class="slider"></span></label></div>
+    <div class="muted" id="hw-info" style="margin:6px 0 10px"></div>
+    <button class="btn secondary" id="hw-test" type="button">اختبر جهازي</button>
+    <p class="muted">لو التشفير بالهاردوير فشل في أي مرحلة بيرجع لوحده للتشفير العادي. المشاهد اللي خلصت بتتخزن، فلو الريندر وقف أو عدلت مشهد واحد بس، الباقي مبيتعملش تاني.</p>
   </div>
 
   <div class="settings-group">

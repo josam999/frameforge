@@ -64,6 +64,7 @@ type Settings struct {
 	WatchEnabled bool   `json:"watch_enabled"` // pick up files dropped in WatchDir
 
 	PerformanceProfile string `json:"performance_profile"` // auto | low | high
+	HWEncode           bool   `json:"hw_encode"`           // try a hardware H.264 encoder, fall back to software
 }
 
 func defaultSettings() Settings {

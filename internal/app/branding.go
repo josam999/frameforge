@@ -15,8 +15,10 @@ import (
 )
 
 // Branding: a logo watermark over the video plus a fixed intro and outro clip
-// joined before and after it. It runs as a last pass on the finished render,
-// so captions and music are already in. Config and files live in data/brand.
+// joined before and after it. The logo is drawn inside the main render pass
+// (see pipeline.go), and the intro and outro are encoded once, cached, and
+// joined with a stream copy (brandfast.go), so branding no longer re-encodes
+// the whole video. Config and files live in data/brand.
 
 type Brand struct {
 	Enabled   bool    `json:"enabled"`
@@ -109,7 +111,7 @@ func isImageFile(path string) bool {
 
 // brandArgs builds the ffmpeg command that joins intro + main + outro and
 // puts the logo on the main part. It returns the args and the intro length.
-func brandArgs(dir string, b Brand, mainPath, outPath string, w, h, fps int) ([]string, float64) {
+func brandArgs(dir string, b Brand, mainPath, outPath string, w, h, fps int, vcodec []string) ([]string, float64) {
 	args := []string{"-y"}
 	type part struct {
 		path   string
@@ -180,9 +182,9 @@ func brandArgs(dir string, b Brand, mainPath, outPath string, w, h, fps int) ([]
 		}
 	}
 	fc = append(fc, fmt.Sprintf("%sconcat=n=%d:v=1:a=1[vo][ao]", concat.String(), len(parts)))
-	args = append(args, "-filter_complex", strings.Join(fc, ";"), "-map", "[vo]", "-map", "[ao]",
-		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "160k",
-		"-movflags", "+faststart", outPath)
+	args = append(args, "-filter_complex", strings.Join(fc, ";"), "-map", "[vo]", "-map", "[ao]")
+	args = append(args, vcodec...)
+	args = append(args, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", outPath)
 	return args, introDur
 }
 
@@ -199,36 +201,6 @@ func shiftSRT(text string, secs float64) string {
 		t := float64(h*3600+mi*60+s) + float64(ms)/1000 + secs
 		return srtTime(t)
 	})
-}
-
-// applyBranding brands outPath in place. Failures leave the plain video.
-func (st *Store) applyBranding(p *Project, outPath string, s Settings) {
-	st.mu.Lock()
-	off := p.BrandOff
-	st.mu.Unlock()
-	b := st.loadBrand()
-	if off || !b.active() {
-		return
-	}
-	w, h := s.frameSize()
-	tmp := filepath.Join(p.dir, "branded.tmp.mp4")
-	args, introDur := brandArgs(st.brandDir(), b, outPath, tmp, w, h, s.perf().fps)
-	if err := ffx.Run("ffmpeg", args...); err != nil {
-		os.Remove(tmp)
-		st.update(p, func() { p.addLog("branding failed (%v), keeping the plain video", err) })
-		return
-	}
-	if err := os.Rename(tmp, outPath); err != nil {
-		st.update(p, func() { p.addLog("branding failed: %v", err) })
-		return
-	}
-	if introDur > 0 && p.Subtitles != "" {
-		sp := filepath.Join(p.dir, p.Subtitles)
-		if raw, err := os.ReadFile(sp); err == nil {
-			os.WriteFile(sp, []byte(shiftSRT(string(raw), introDur)), 0o644)
-		}
-	}
-	st.update(p, func() { p.addLog("branding applied") })
 }
 
 const maxBrandBytes = 200 << 20

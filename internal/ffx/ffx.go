@@ -7,6 +7,7 @@
 package ffx
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -67,21 +68,73 @@ func (t *tailBuffer) lastLines(n int) string {
 	return strings.Join(t.lines[len(t.lines)-n:], " | ")
 }
 
+// ffArgs prepends the thread caps to an ffmpeg call.
+func ffArgs(name string, args []string) []string {
+	if n := ffThreads.Load(); name == "ffmpeg" && n > 0 {
+		t := strconv.Itoa(int(n))
+		return append([]string{"-threads", t, "-filter_threads", t, "-filter_complex_threads", t}, args...)
+	}
+	return args
+}
+
 // Run executes a command and, on failure, returns an error that carries the
 // last lines of its stderr so the dashboard log shows the real reason.
 func Run(name string, args ...string) error {
-	if n := ffThreads.Load(); name == "ffmpeg" && n > 0 {
-		t := strconv.Itoa(int(n))
-		args = append([]string{"-threads", t, "-filter_threads", t, "-filter_complex_threads", t}, args...)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), RunTimeout)
+	return runCtx(RunTimeout, nil, name, args)
+}
+
+// RunFor is Run with its own, usually shorter, timeout (hardware probes).
+func RunFor(d time.Duration, name string, args ...string) error {
+	return runCtx(d, nil, name, args)
+}
+
+// RunProgress runs ffmpeg and reports how many seconds of output it has
+// produced so far, from ffmpeg's -progress feed. The caller turns that into a
+// percentage of the known output length.
+func RunProgress(onSecs func(float64), args ...string) error {
+	args = append([]string{"-nostats", "-progress", "pipe:1"}, args...)
+	return runCtx(RunTimeout, onSecs, "ffmpeg", args)
+}
+
+func runCtx(timeout time.Duration, onSecs func(float64), name string, args []string) error {
+	args = ffArgs(name, args)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	var tb tailBuffer
 	cmd.Stderr = &tb
-	if err := cmd.Run(); err != nil {
+	var done chan struct{}
+	if onSecs != nil {
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			return err
+		}
+		done = make(chan struct{})
+		go func() {
+			defer close(done)
+			sc := bufio.NewScanner(out)
+			for sc.Scan() {
+				if v, ok := strings.CutPrefix(sc.Text(), "out_time_us="); ok {
+					if us, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && us >= 0 {
+						onSecs(us / 1e6)
+					}
+				}
+			}
+		}()
+	}
+	var err error
+	if done != nil {
+		// all reads of the pipe must finish before Wait closes it
+		if err = cmd.Start(); err == nil {
+			<-done
+			err = cmd.Wait()
+		}
+	} else {
+		err = cmd.Run()
+	}
+	if err != nil {
 		if ctx.Err() != nil {
-			return fmt.Errorf("%s timed out after %s", name, RunTimeout)
+			return fmt.Errorf("%s timed out after %s", name, timeout)
 		}
 		if msg := tb.lastLines(3); msg != "" {
 			return fmt.Errorf("%s: %w (%s)", name, err, msg)
