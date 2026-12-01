@@ -59,3 +59,4 @@ async function loadTrackMoods() {
   });
 }
 document.querySelector('nav button[data-view="settings"]').addEventListener("click", () => setTimeout(() => loadTrackMoods().catch(() => {}), 300));
+loadTrackMoods().catch(() => {}); // hash navigation never clicks the nav button
