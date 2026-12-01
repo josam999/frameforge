@@ -19,7 +19,7 @@ var arabicRe = regexp.MustCompile(`\p{Arabic}`)
 // ElevenLabs when a key is set, else Google TTS when the fallback is on,
 // else timed silence so the pipeline still completes.
 func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
-	s := st.Settings
+	s := st.effective(p)
 	name := fmt.Sprintf("narr_%03d.mp3", idx)
 	out := filepath.Join(p.dir, name)
 	sc.narration = name
