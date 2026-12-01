@@ -33,7 +33,12 @@ Aim for 4-10 scenes. Script:
 	})
 	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
 		s.GeminiModel, s.GeminiAPIKey)
-	resp, err := http.Post(url, "application/json", bytes.NewReader(body))
+	greq, err := http.NewRequest("POST", url, bytes.NewReader(body))
+	if err != nil {
+		return planByLines(p)
+	}
+	greq.Header.Set("Content-Type", "application/json")
+	resp, err := httpDo(greq)
 	if err != nil {
 		return planByLines(p)
 	}
