@@ -246,6 +246,10 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	}
 
 	st.mu.Lock()
+	if sc.ID == "" {
+		sc.ID = randID()
+	}
+	tag := sc.ID
 	idx := 0
 	for i, x := range p.Scenes {
 		if x == sc {
@@ -254,12 +258,12 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 		}
 	}
 	st.mu.Unlock()
-	name := fmt.Sprintf("media_%03d%s", idx, ext)
+	name := fmt.Sprintf("media_%s%s", tag, ext)
 
 	if link == "" {
 		// color card fallback
 		w, hh := s.frameSize()
-		name = fmt.Sprintf("media_%03d.png", idx)
+		name = fmt.Sprintf("media_%s.png", tag)
 		if err := colorCard(filepath.Join(p.dir, name), w, hh, idx); err != nil {
 			st.update(p, func() { p.addLog("scene %d: no media found", idx+1) })
 			return
