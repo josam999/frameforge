@@ -64,6 +64,7 @@ func (st *Store) runPipeline(p *Project) {
 
 	st.update(p, func() {
 		p.Status, p.Error = "planning", ""
+		p.cancelReq = false
 		p.Output = ""
 		p.addLog("run started")
 	})
@@ -82,21 +83,39 @@ func (st *Store) runPipeline(p *Project) {
 		return
 	}
 
+	if st.stopIfCancelled(p) {
+		return
+	}
 	st.update(p, func() { p.Status = "assets" })
 	for _, sc := range p.Scenes {
+		if st.cancelRequested(p) {
+			break
+		}
 		if sc.Media == "" {
 			st.fetchSceneAsset(p, sc)
 		}
 	}
+	if st.stopIfCancelled(p) {
+		return
+	}
 
 	st.update(p, func() { p.Status = "voice" })
 	for i, sc := range p.Scenes {
+		if st.cancelRequested(p) {
+			break
+		}
 		st.narrateScene(p, sc, i)
+	}
+	if st.stopIfCancelled(p) {
+		return
 	}
 	st.update(p, func() { p.addLog("narration ready") })
 
 	st.update(p, func() { p.Status = "rendering" })
 	out, err := st.render(p)
+	if st.stopIfCancelled(p) {
+		return
+	}
 	if err != nil {
 		st.update(p, func() {
 			p.Status, p.Error = "failed", err.Error()
