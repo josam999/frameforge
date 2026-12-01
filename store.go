@@ -41,6 +41,7 @@ type Project struct {
 	Subtitles string    `json:"subtitles,omitempty"`
 	Style     *Style    `json:"style,omitempty"` // template/preset on top of global settings; nil = global
 	StyleName string    `json:"style_name,omitempty"`
+	BrandOff  bool      `json:"brand_off,omitempty"`  // skip logo/intro/outro for this video
 	MoodMusic bool      `json:"mood_music,omitempty"` // switch music track by scene mood
 	Lang      string    `json:"lang,omitempty"`       // output language code, empty = as written
 
