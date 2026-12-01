@@ -50,6 +50,9 @@ type Settings struct {
 
 	VoicesByLang map[string]string `json:"voices_by_lang,omitempty"` // ElevenLabs voice per language code
 
+	WatchDir     string `json:"watch_dir"`     // folder scanned for script files
+	WatchEnabled bool   `json:"watch_enabled"` // pick up files dropped in WatchDir
+
 	PerformanceProfile string `json:"performance_profile"` // auto | low | high
 }
 
