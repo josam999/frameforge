@@ -34,6 +34,7 @@ func (st *Store) stopIfCancelled(p *Project) bool {
 	}
 	st.update(p, func() {
 		p.cancelReq = false
+		p.markActive("stopped")
 		p.Status, p.Error = "draft", ""
 		p.addLog("cancelled")
 	})

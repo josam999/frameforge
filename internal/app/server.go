@@ -41,6 +41,8 @@ type projectView struct {
 	StyleName string      `json:"style_name,omitempty"`
 	SRTURL    string      `json:"srt_url,omitempty"`
 	BrandOff  bool        `json:"brand_off,omitempty"`
+	Stages    []stageView `json:"stages,omitempty"` // per-stage progress of the last run
+	Percent   int         `json:"percent"`          // overall progress 0-100
 }
 
 func NewServer(st *Store) http.Handler {
@@ -159,7 +161,7 @@ func NewServer(st *Store) http.Handler {
 			http.Error(w, "not found", 404)
 			return
 		}
-		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff}
+		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff, Stages: p.stageViews(), Percent: p.percent()}
 		for _, sc := range p.Scenes {
 			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID, Length: sc.Length}
 			if sc.Media != "" {

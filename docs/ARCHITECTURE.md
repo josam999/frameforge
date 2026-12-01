@@ -49,8 +49,37 @@ Each stage is its own file.
 | `music.go` | background music, ducking under speech |
 | `moodmusic.go` | music that changes by scene mood |
 | `branding.go` | logo watermark, intro and outro |
+| `stages.go` | stage cache keys (`<file>.key` sidecars) and per-stage progress |
+| `hwenc.go` | hardware H.264 encoder test and software fallback |
+| `brandfast.go` | cached intro/outro segments joined by stream copy |
 | `preview.go` | fast low-res preview of a scene or the whole video |
 | `report.go` | per-video usage counters and the rough cost report |
+
+#### Staged, resumable rendering
+
+Each product of a run is written to `*.tmp.*`, renamed into place, and stamped
+with a sidecar `<file>.key`. The key hashes everything that affects the file.
+A later run recomputes the key and reuses the file when it matches.
+
+| Stage | File | Key covers |
+| --- | --- | --- |
+| voice | `narr_NNN.mp3` | text, provider, voice, language |
+| clips | `clip_NNN.mp4` | media file (size, mtime), kind, length, size, fps, crf, preset, encoder, caption mode and text |
+| mix | `output.mp4` (or `main.mp4` with intro/outro) | the whole ffmpeg command, every input file, the ASS script |
+| brand | `output.mp4` | main key, intro/outro files, size, profile, encoder |
+
+So a killed run resumes from the last finished file (`OpenStore` only marks the
+project draft, it never deletes stage files), and editing one scene re-renders
+that scene plus the one main pass. The logo is drawn inside the main pass;
+intro and outro are encoded once into `data/cache/seg_*.mp4` in the main
+video's format and joined with `-c copy` (the old full re-encode remains as a
+fallback if the copy fails). Progress per stage is stored on the project
+(`progress`) and returned by the API as `stages` and `percent`.
+
+Hardware encoding (`hw_encode` setting, off by default): the first working of
+nvenc, videotoolbox, qsv, amf, vaapi is found by a real test encode
+(`/api/encoders`, `/api/encoders/test`). A failure in a real render logs it and
+finishes the run with libx264.
 
 ### HTTP and the dashboard
 
@@ -106,7 +135,7 @@ controls to an existing view and is wrapped in its own function scope by
 data/
   settings.json     keys and defaults (0600)
   projects.json     the project list and scene metadata
-  projects/<id>/    media, narration, captions, output.mp4
+  projects/<id>/    media, narration, clips, captions, output.mp4, *.key stage stamps
   brand/            logo, intro, outro
   music/            music library
   fonts/            uploaded fonts

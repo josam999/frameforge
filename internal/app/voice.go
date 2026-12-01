@@ -19,11 +19,32 @@ var arabicRe = regexp.MustCompile(`\p{Arabic}`)
 // narrateScene produces the narration mp3 for one scene.
 // ElevenLabs when a key is set, else Google TTS when the fallback is on,
 // else timed silence so the pipeline still completes.
-func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
+func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 	s := st.effective(p)
 	name := fmt.Sprintf("narr_%03d.mp3", idx)
 	out := filepath.Join(p.dir, name)
 	sc.narration = name
+
+	// cache: the same text, voice, provider and language gives the same audio
+	provider, voiceKey := "none", ""
+	switch {
+	case s.ElevenLabsAPIKey != "":
+		provider = "elevenlabs"
+		voiceKey = voiceFor(s, p.Lang)
+		if sc.VoiceID != "" {
+			voiceKey = sc.VoiceID
+		}
+	case s.FallbackVoice:
+		provider = "google"
+	}
+	key := hashKey("narr1", sc.Text, provider, voiceKey, p.Lang)
+	if keyMatches(out, key) {
+		if d, err := ffx.ProbeDuration(out); err == nil && d > 0.2 {
+			st.update(p, func() { sc.Duration = d })
+			return true
+		}
+	}
+	os.Remove(keyPath(out)) // the file is about to change
 
 	var err error
 	via := ""
@@ -68,13 +89,20 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) {
 			sc.Duration = d
 		})
 		silence(out, d)
-		return
+		if provider == "none" { // nothing to retry later, so the silence is cacheable
+			writeKey(out, key)
+		}
+		return false
 	}
 	d, perr := ffx.ProbeDuration(out)
 	if perr != nil {
 		d = estimateDuration(sc.Text)
 	}
 	st.update(p, func() { sc.Duration = d })
+	if via == provider { // a fallback voice is not cached: the next run retries the primary
+		writeKey(out, key)
+	}
+	return false
 }
 
 func estimateDuration(text string) float64 {

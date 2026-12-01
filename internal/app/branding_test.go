@@ -62,7 +62,7 @@ func TestBrandingRender(t *testing.T) {
 	if !b.active() || b.Logo == "" || b.Intro == "" || b.Outro == "" {
 		t.Fatalf("%+v", b)
 	}
-	args, introDur := brandArgs(st.brandDir(), b, mainV, filepath.Join(dir, "out.mp4"), 360, 640, 20)
+	args, introDur := brandArgs(st.brandDir(), b, mainV, filepath.Join(dir, "out.mp4"), 360, 640, 20, softEncoder().args(perfSpec{crf: 26, preset: "ultrafast"}))
 	if err := ffx.Run("ffmpeg", args...); err != nil {
 		t.Fatal(err)
 	}

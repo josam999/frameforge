@@ -237,6 +237,8 @@ input[type=file]::file-selector-button {
   padding: 5px 11px; border-radius: 999px; }
 .stage.active { color: var(--warn); border-color: rgba(226, 168, 60, .35); background: var(--warn-soft); }
 .stage.past { color: var(--ok); border-color: rgba(53, 192, 125, .3); background: var(--ok-soft); }
+.stage.stopped { color: var(--bad); border-color: rgba(220, 80, 80, .35); background: var(--bad-soft); }
+.stage-note { font-size: 12px; color: var(--muted); margin: -8px 0 14px; }
 .stage .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 .errbox { display: flex; gap: 10px; align-items: flex-start; background: var(--bad-soft);

@@ -5,7 +5,6 @@ import (
 	"frameforge/internal/ffx"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 )
 
@@ -33,20 +32,26 @@ func (st *Store) runPipeline(p *Project) {
 		p.Status, p.Error = "planning", ""
 		p.cancelReq = false
 		p.Output = ""
+		p.resetProgress()
 		p.addLog("run started")
 	})
 	// Plan once. Re-runs keep the existing scenes so per-scene edits
 	// (keywords, voice, length) and fetched footage survive.
 	if len(p.Scenes) == 0 {
+		st.stageBegin(p, "planning", 1)
 		if err := planScenes(st, p); err != nil {
-			st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
+			st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", err.Error() })
 			return
 		}
+		st.stageEnd(p, "planning", "done")
 	} else {
-		st.update(p, func() { p.addLog("re-run: keeping %d planned scenes", len(p.Scenes)) })
+		st.update(p, func() {
+			p.stage("planning").State = "skipped"
+			p.addLog("re-run: keeping %d planned scenes", len(p.Scenes))
+		})
 	}
 	if len(p.Scenes) == 0 {
-		st.update(p, func() { p.Status, p.Error = "failed", "no scenes" })
+		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "no scenes" })
 		return
 	}
 
@@ -54,29 +59,40 @@ func (st *Store) runPipeline(p *Project) {
 		return
 	}
 	st.update(p, func() { p.Status = "assets" })
+	st.stageBegin(p, "assets", len(p.Scenes))
 	for _, sc := range p.Scenes {
 		if st.cancelRequested(p) {
 			break
 		}
-		if sc.Media == "" {
+		had := sc.Media != ""
+		if !had {
 			st.fetchSceneAsset(p, sc)
 		}
+		st.stageStep(p, "assets", had)
 	}
 	if st.stopIfCancelled(p) {
 		return
 	}
+	st.stageEnd(p, "assets", "done")
 
 	st.update(p, func() { p.Status = "voice" })
+	st.stageBegin(p, "voice", len(p.Scenes))
+	cachedVoice := 0
 	for i, sc := range p.Scenes {
 		if st.cancelRequested(p) {
 			break
 		}
-		st.narrateScene(p, sc, i)
+		reused := st.narrateScene(p, sc, i)
+		if reused {
+			cachedVoice++
+		}
+		st.stageStep(p, "voice", reused)
 	}
 	if st.stopIfCancelled(p) {
 		return
 	}
-	st.update(p, func() { p.addLog("narration ready") })
+	st.stageEnd(p, "voice", "done")
+	st.update(p, func() { p.addLog("narration ready (%d of %d from cache)", cachedVoice, len(p.Scenes)) })
 
 	st.update(p, func() { p.Status = "rendering" })
 	out, err := st.render(p)
@@ -85,6 +101,7 @@ func (st *Store) runPipeline(p *Project) {
 	}
 	if err != nil {
 		st.update(p, func() {
+			p.markActive("failed")
 			p.Status, p.Error = "failed", err.Error()
 			p.addLog("render failed: %v", err)
 		})
@@ -136,96 +153,204 @@ func wrapText(s string, width int) string {
 }
 
 // sceneClip renders one scene's visual track, trimming the interesting part
-// of stock footage (middle segment) to the narration length.
-func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (string, error) {
+// of stock footage (middle segment) to the narration length. The clip is a
+// cached stage: when the media, text, length and encode settings are the same
+// as last time the existing file is reused (reused=true) and ffmpeg never runs.
+func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path string, reused bool, err error) {
 	s := st.effective(p)
 	w, h := s.frameSize()
 	pf := s.perf()
+	enc := st.activeEncoder(s)
 
 	dur := sceneDur(sc)
-	scenes := p.Scenes
-	_ = scenes
-
 	out := filepath.Join(p.dir, fmt.Sprintf("clip_%03d.mp4", i))
-	vf := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,"+
-		"crop=%d:%d,fps=%d,setsar=1,format=yuv420p", w, h, w, h, pf.fps)
-	if captions {
-		capFile := filepath.Join(p.dir, fmt.Sprintf("cap_%03d.txt", i))
-		widthChars := 34
-		if w < h {
-			widthChars = 24
-		}
-		if err := os.WriteFile(capFile, []byte(wrapText(sc.Text, widthChars)), 0o644); err != nil {
-			return "", err
-		}
-		fontSize := s.CaptionFontSize
-		if fontSize <= 0 {
-			fontSize = int(float64(h) * 0.045)
-		}
-		vf += fmt.Sprintf(",drawtext=textfile=%s:fontsize=%d:fontcolor=white:"+
-			"borderw=2:bordercolor=black:x=(w-text_w)/2:y=h-text_h-%d",
-			capFile, fontSize, int(float64(h)*0.08))
-	}
-
-	if sc.MediaKind == "video" {
-		// short clips freeze on the last frame instead of ending early
-		vf += fmt.Sprintf(",tpad=stop_mode=clone:stop_duration=%.3f", dur)
-	}
 	media := filepath.Join(p.dir, sc.Media)
-	args := []string{"-y"}
-	if sc.MediaKind == "video" {
-		// trim the middle segment, long clips never play in full
-		ss := 0.0
-		if md, err := ffx.ProbeDuration(media); err == nil && md > dur {
-			ss = (md - dur) / 2
-		}
-		args = append(args, "-ss", fmt.Sprintf("%.3f", ss), "-i", media, "-t", fmt.Sprintf("%.3f", dur))
-	} else {
-		args = append(args, "-loop", "1", "-i", media, "-t", fmt.Sprintf("%.3f", dur))
+	fontSize := s.CaptionFontSize
+	if fontSize <= 0 {
+		fontSize = int(float64(h) * 0.045)
 	}
-	args = append(args, "-vf", vf, "-an", "-c:v", "libx264", "-preset", pf.preset,
-		"-crf", strconv.Itoa(pf.crf), out)
-	return out, ffx.Run("ffmpeg", args...)
+	keyFor := func(e encoder) string {
+		parts := []interface{}{"clip2", fileSig(media), sc.MediaKind, fmt.Sprintf("%.3f", dur),
+			w, h, pf.fps, pf.crf, pf.preset, e.name, captions}
+		if captions { // drawtext captions are part of the picture
+			parts = append(parts, sc.Text, fontSize, s.CaptionFont)
+		}
+		return hashKey(parts...)
+	}
+	if keyMatches(out, keyFor(enc)) {
+		return out, true, nil
+	}
+	os.Remove(keyPath(out)) // the file is about to change
+
+	build := func(e encoder) ([]string, string, error) {
+		vf := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,"+
+			"crop=%d:%d,fps=%d,setsar=1,format=yuv420p", w, h, w, h, pf.fps)
+		if captions {
+			capFile := filepath.Join(p.dir, fmt.Sprintf("cap_%03d.txt", i))
+			widthChars := 34
+			if w < h {
+				widthChars = 24
+			}
+			if err := os.WriteFile(capFile, []byte(wrapText(sc.Text, widthChars)), 0o644); err != nil {
+				return nil, "", err
+			}
+			vf += fmt.Sprintf(",drawtext=textfile=%s:fontsize=%d:fontcolor=white:"+
+				"borderw=2:bordercolor=black:x=(w-text_w)/2:y=h-text_h-%d",
+				capFile, fontSize, int(float64(h)*0.08))
+		}
+		if sc.MediaKind == "video" {
+			// short clips freeze on the last frame instead of ending early
+			vf += fmt.Sprintf(",tpad=stop_mode=clone:stop_duration=%.3f", dur)
+		}
+		if e.tail != "" {
+			vf += "," + e.tail
+		}
+		args := append([]string{"-y"}, e.pre...)
+		if sc.MediaKind == "video" {
+			// trim the middle segment, long clips never play in full
+			ss := 0.0
+			if md, err := ffx.ProbeDuration(media); err == nil && md > dur {
+				ss = (md - dur) / 2
+			}
+			args = append(args, "-ss", fmt.Sprintf("%.3f", ss), "-i", media, "-t", fmt.Sprintf("%.3f", dur))
+		} else {
+			args = append(args, "-loop", "1", "-i", media, "-t", fmt.Sprintf("%.3f", dur))
+		}
+		tmp := strings.TrimSuffix(out, ".mp4") + ".tmp.mp4"
+		args = append(args, "-vf", vf, "-an")
+		args = append(args, e.args(pf)...)
+		args = append(args, tmp)
+		return args, tmp, nil
+	}
+	key := keyFor(enc)
+	args, tmp, err := build(enc)
+	if err != nil {
+		return "", false, err
+	}
+	err = ffx.Run("ffmpeg", args...)
+	if err != nil && enc.hw {
+		st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
+		st.hwFailed()
+		enc = softEncoder()
+		key = keyFor(enc)
+		if args, tmp, err = build(enc); err == nil {
+			err = ffx.Run("ffmpeg", args...)
+		}
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return "", false, err
+	}
+	if err := os.Rename(tmp, out); err != nil {
+		return "", false, err
+	}
+	writeKey(out, key)
+	return out, false, nil
+}
+
+// renderOpts selects the fallbacks render() tries when a pass fails.
+type renderOpts struct {
+	classic bool // drawtext captions instead of styled ASS captions
+	noBrand bool // skip the logo, intro and outro
 }
 
 // render joins the scene clips with xfade transitions and mixes narration,
 // whoosh hits and optional music (with ducking), loudness-normalized.
+// Fallbacks reuse the cached scene clips, so a retry costs one pass, not all.
 func (st *Store) render(p *Project) (string, error) {
-	out, err := st.renderOnce(p, false)
-	if err != nil && st.effective(p).CaptionsEnabled && st.effective(p).CaptionStyle != capClassic && assAvailable() {
+	s := st.effective(p)
+	st.mu.Lock()
+	off := p.BrandOff
+	st.mu.Unlock()
+	brandOn := !off && st.loadBrand().active()
+	for _, f := range globTmp(p.dir) { // leftovers of a killed run
+		os.Remove(f)
+	}
+	var o renderOpts
+	out, err := st.renderOnce(p, o)
+	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() {
 		st.update(p, func() { p.addLog("styled captions failed (%v), retrying with classic captions", err) })
-		return st.renderOnce(p, true)
+		o.classic = true
+		out, err = st.renderOnce(p, o)
+	}
+	if err != nil && brandOn {
+		st.update(p, func() { p.addLog("branding failed (%v), rendering without it", err) })
+		o.noBrand = true
+		out, err = st.renderOnce(p, o)
 	}
 	return out, err
 }
 
-// renderOnce renders the video. classic forces the old drawtext captions.
-func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
+func globTmp(dir string) []string {
+	m, _ := filepath.Glob(filepath.Join(dir, "*.tmp.mp4"))
+	return m
+}
+
+// introLen is how long the intro runs (0 when there is none).
+func (st *Store) introLen(b Brand) float64 {
+	if b.Intro == "" {
+		return 0
+	}
+	src := filepath.Join(st.brandDir(), b.Intro)
+	if isImageFile(src) {
+		return b.ImageSecs
+	}
+	d, _ := ffx.ProbeDuration(src)
+	return d
+}
+
+// renderOnce renders the video in stages: scene clips (cached per scene), the
+// main pass (cached as a whole, with the logo drawn in it), and the branding
+// join of cached intro/outro segments by stream copy.
+func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 	s := st.effective(p)
-	useASS := s.CaptionsEnabled && !classic && s.CaptionStyle != capClassic && assAvailable()
+	useASS := s.CaptionsEnabled && !o.classic && s.CaptionStyle != capClassic && assAvailable()
 	transition := s.Transition
 	if !transitions[transition] {
 		transition = "fade"
 	}
 	pf := s.perf()
 	ffx.SetThreads(pf.threads)
+	enc := st.activeEncoder(s)
+	fw, fh := s.frameSize()
+
+	st.mu.Lock()
+	off := p.BrandOff
+	st.mu.Unlock()
+	brand := st.loadBrand()
+	brandOn := !o.noBrand && !off && brand.active()
+	useLogo := brandOn && brand.Logo != ""
+	needSeg := brandOn && (brand.Intro != "" || brand.Outro != "")
 
 	n := len(p.Scenes)
 	clips := make([]string, n)
 	captions := s.CaptionsEnabled && !useASS
+	st.stageBegin(p, "clips", n)
+	cachedClips := 0
 	for i, sc := range p.Scenes {
-		out, err := st.sceneClip(p, sc, i, captions)
+		out, reused, err := st.sceneClip(p, sc, i, captions)
 		if err != nil && captions {
 			st.update(p, func() { p.addLog("captions failed (fonts?), continuing without") })
 			captions = false
-			out, err = st.sceneClip(p, sc, i, false)
+			out, reused, err = st.sceneClip(p, sc, i, false)
 		}
 		if err != nil {
 			return "", fmt.Errorf("scene %d clip: %w", i+1, err)
 		}
 		clips[i] = out
-		st.update(p, func() { p.addLog("rendered scene %d/%d", i+1, n) })
+		if reused {
+			cachedClips++
+		}
+		st.stageStep(p, "clips", reused)
+		st.update(p, func() {
+			if reused {
+				p.addLog("scene %d/%d: reused from cache", i+1, n)
+			} else {
+				p.addLog("rendered scene %d/%d", i+1, n)
+			}
+		})
 	}
+	st.stageEnd(p, "clips", "done")
 
 	t := s.TransitionDuration
 	if t < 0.2 {
@@ -245,32 +370,40 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 	}
 	total := starts[n-1] + durs[n-1]
 
-	args := []string{"-y"}
+	var inputs []string
+	var inArgs []string
+	addIn := func(path string) int {
+		inArgs = append(inArgs, "-i", path)
+		inputs = append(inputs, path)
+		return len(inputs) - 1
+	}
 	for _, c := range clips {
-		args = append(args, "-i", c)
+		addIn(c)
 	}
 	for _, sc := range p.Scenes {
-		args = append(args, "-i", filepath.Join(p.dir, sc.narration))
+		addIn(filepath.Join(p.dir, sc.narration))
 	}
-	// input indices: clips 0..n-1, narrations n..2n-1, then whoosh, then music
-	musicIdx := -1
-	whooshPath := ""
+	whooshPath, wi := "", -1
 	if s.SfxEnabled && n > 1 {
 		if wsh, err := st.makeWhoosh(); err == nil {
 			whooshPath = wsh
-			args = append(args, "-i", wsh)
+			wi = addIn(wsh)
 		}
 	}
+	musicIdx := -1
 	musicFile := st.musicFile(s)
 	if bed := st.buildMoodBed(p, s, starts, durs, total); bed != "" {
 		musicFile = bed
 	}
 	if musicFile != "" {
-		musicIdx = 2*n + 1
-		if whooshPath == "" {
-			musicIdx = 2 * n
-		}
-		args = append(args, "-i", musicFile)
+		musicIdx = addIn(musicFile)
+	}
+	logoIdx := -1
+	if useLogo {
+		logo := filepath.Join(st.brandDir(), brand.Logo)
+		inArgs = append(inArgs, "-loop", "1", "-i", logo)
+		inputs = append(inputs, logo)
+		logoIdx = len(inputs) - 1
 	}
 
 	var fc []string
@@ -288,6 +421,7 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 		}
 		vmap = "[vx]"
 	}
+	assScript := ""
 	if useASS {
 		w, h := s.frameSize()
 		font := s.CaptionFont
@@ -302,8 +436,8 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 			}
 		}
 		assPath := filepath.Join(p.dir, "captions.ass")
-		script := buildASS(p.Scenes, starts, durs, capOptsOf(s, w, h, font))
-		if err := os.WriteFile(assPath, []byte(script), 0o644); err != nil {
+		assScript = buildASS(p.Scenes, starts, durs, capOptsOf(s, w, h, font))
+		if err := os.WriteFile(assPath, []byte(assScript), 0o644); err != nil {
 			return "", err
 		}
 		f := "ass=filename=" + ffEscape(assPath)
@@ -316,6 +450,15 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 		}
 		fc = append(fc, in+f+"[vout]")
 		vmap = "[vout]"
+	}
+	if useLogo { // the logo is drawn in this pass, no separate re-encode later
+		in := vmap
+		if !strings.HasPrefix(in, "[") {
+			in = "[" + in + "]"
+		}
+		parts, lab := logoFilter(brand, in, logoIdx, fw)
+		fc = append(fc, parts...)
+		vmap = lab
 	}
 
 	duck := s.MusicDuck && musicIdx >= 0
@@ -331,7 +474,6 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 		mix = append(mix, fmt.Sprintf("[narr%d]", i))
 	}
 	if whooshPath != "" {
-		wi := 2 * n
 		var parts strings.Builder
 		for k := 1; k < n; k++ {
 			parts.WriteString(fmt.Sprintf("[w%d]", k))
@@ -369,22 +511,125 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 	}
 	fc = append(fc, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0[mix]",
 		strings.Join(mix, ""), len(mix)))
-	fc = append(fc, "[mix]loudnorm[aout]")
+	// 44.1 kHz stereo AAC everywhere, so intro/outro segments join by stream copy
+	fc = append(fc, "[mix]loudnorm,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[aout]")
 
 	outName := "output.mp4"
 	outPath := filepath.Join(p.dir, outName)
-	args = append(args, "-filter_complex", strings.Join(fc, ";"),
-		"-map", vmap, "-map", "[aout]",
-		"-c:v", "libx264", "-preset", pf.preset, "-crf", strconv.Itoa(pf.crf),
-		"-c:a", "aac", "-b:a", "160k",
-		"-movflags", "+faststart",
-		"-t", fmt.Sprintf("%.3f", total), outPath)
-	if err := ffx.Run("ffmpeg", args...); err != nil {
-		return "", err
+	mainPath := outPath
+	if needSeg {
+		mainPath = filepath.Join(p.dir, "main.mp4")
 	}
+	tmpMain := mainPath + ".tmp.mp4"
+	finish := func(e encoder) []string {
+		a := append([]string{"-y"}, e.pre...)
+		a = append(a, inArgs...)
+		f := append([]string{}, fc...)
+		vm := vmap
+		if e.tail != "" {
+			in := vm
+			if !strings.HasPrefix(in, "[") {
+				in = "[" + in + "]"
+			}
+			f = append(f, in+e.tail+"[vhw]")
+			vm = "[vhw]"
+		}
+		a = append(a, "-filter_complex", strings.Join(f, ";"), "-map", vm, "-map", "[aout]")
+		a = append(a, e.args(pf)...)
+		return append(a, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+			"-t", fmt.Sprintf("%.3f", total), tmpMain)
+	}
+	keyFor := func(e encoder) string {
+		parts := []interface{}{"main2", strings.Join(finish(e), "\x01"), assScript}
+		for _, f := range inputs {
+			parts = append(parts, fileSig(f))
+		}
+		return hashKey(parts...)
+	}
+
+	// main pass
+	st.stageBegin(p, "mix", 1)
+	mainKey := keyFor(enc)
+	if keyMatches(mainPath, mainKey) {
+		st.update(p, func() { p.addLog("main video: reused from cache (nothing changed)") })
+		st.stageStep(p, "mix", true)
+	} else {
+		os.Remove(keyPath(mainPath))
+		run := func(e encoder) error {
+			last := -1
+			return ffx.RunProgress(func(sec float64) {
+				if pct := int(sec / total * 100); pct != last && total > 0 {
+					last = pct
+					st.stagePct(p, "mix", pct)
+				}
+			}, finish(e)...)
+		}
+		err := run(enc)
+		if err != nil && enc.hw {
+			st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
+			st.hwFailed()
+			enc = softEncoder()
+			err = run(enc)
+		}
+		if err != nil {
+			os.Remove(tmpMain)
+			return "", err
+		}
+		if err := os.Rename(tmpMain, mainPath); err != nil {
+			return "", err
+		}
+		mainKey = keyFor(enc)
+		writeKey(mainPath, mainKey)
+		st.stageStep(p, "mix", false)
+	}
+	st.stageEnd(p, "mix", "done")
+
+	// branding join (intro/outro by stream copy)
+	introDur := 0.0
+	switch {
+	case needSeg:
+		st.stageBegin(p, "brand", 1)
+		outKey := hashKey("out2", mainKey, fileSig(filepath.Join(st.brandDir(), brand.Intro)),
+			fileSig(filepath.Join(st.brandDir(), brand.Outro)), brand.ImageSecs, fw, fh, pf.fps, pf.crf, pf.preset, enc.name)
+		if keyMatches(outPath, outKey) {
+			introDur = st.introLen(brand)
+			st.update(p, func() { p.addLog("branding: reused from cache") })
+			st.stageStep(p, "brand", true)
+		} else {
+			os.Remove(keyPath(outPath))
+			d, err := st.joinBranding(p, brand, mainPath, outPath, fw, fh, pf, enc)
+			if err != nil {
+				st.update(p, func() { p.addLog("intro/outro failed (%v), keeping the video without them", err) })
+				tmp := outPath + ".tmp.mp4"
+				if cerr := ffx.CopyFile(mainPath, tmp); cerr != nil {
+					return "", cerr
+				}
+				if cerr := os.Rename(tmp, outPath); cerr != nil {
+					return "", cerr
+				}
+			} else {
+				introDur = d
+				writeKey(outPath, outKey)
+				st.update(p, func() { p.addLog("branding applied") })
+			}
+			st.stageStep(p, "brand", false)
+		}
+		st.stageEnd(p, "brand", "done")
+	case useLogo:
+		st.update(p, func() { p.addLog("branding applied (logo drawn in the main pass)") })
+		st.stageEnd(p, "brand", "done")
+	default:
+		st.stageEnd(p, "brand", "skipped")
+	}
+
 	if sn, err := writeSRT(p, starts, durs); err == nil {
+		if introDur > 0 { // the intro pushes every cue later
+			sp := filepath.Join(p.dir, sn)
+			if raw, rerr := os.ReadFile(sp); rerr == nil {
+				os.WriteFile(sp, []byte(shiftSRT(string(raw), introDur)), 0o644)
+			}
+		}
 		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
 	}
-	st.applyBranding(p, outPath, s)
 	return outName, nil
 }

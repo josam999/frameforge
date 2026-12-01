@@ -171,6 +171,16 @@ func (st *Store) buildMoodBed(p *Project, s Settings, starts, durs []float64, to
 		}
 		return ""
 	}
+	out := filepath.Join(p.dir, "musicbed.m4a")
+	bedKey := []interface{}{"bed1", moodFade}
+	for _, sg := range segs {
+		bedKey = append(bedKey, sg.track, fileSig(sg.track), fmt.Sprintf("%.3f", sg.dur))
+	}
+	key := hashKey(bedKey...)
+	if keyMatches(out, key) { // same tracks and timing as the last run
+		return out
+	}
+	os.Remove(keyPath(out))
 	args := []string{"-y"}
 	var fc []string
 	for i, sg := range segs {
@@ -186,13 +196,13 @@ func (st *Store) buildMoodBed(p *Project, s Settings, starts, durs []float64, to
 		fc = append(fc, fmt.Sprintf("%s[m%d]acrossfade=d=%.2f:c1=tri:c2=tri%s", prev, i, moodFade, label))
 		prev = label
 	}
-	out := filepath.Join(p.dir, "musicbed.m4a")
 	args = append(args, "-filter_complex", strings.Join(fc, ";"), "-map", "[bed]",
 		"-c:a", "aac", "-b:a", "160k", out)
 	if err := ffx.Run("ffmpeg", args...); err != nil {
 		st.update(p, func() { p.addLog("mood music failed (%v), using the single track", err) })
 		return ""
 	}
+	writeKey(out, key)
 	st.update(p, func() { p.addLog("mood music: %d segments", len(segs)) })
 	return out
 }
