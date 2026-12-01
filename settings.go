@@ -48,6 +48,8 @@ type Settings struct {
 	CaptionFont        string  `json:"caption_font"` // font family, empty = automatic
 	DuckPreset         string  `json:"duck_preset"`  // light | medium | strong
 
+	VoicesByLang map[string]string `json:"voices_by_lang,omitempty"` // ElevenLabs voice per language code
+
 	PerformanceProfile string `json:"performance_profile"` // auto | low | high
 }
 
