@@ -90,6 +90,10 @@ function renderProject(p) {
   st.className = "badge " + (working(p.status) ? "working" : p.status);
   st.textContent = STATUS_AR[p.status] || p.status;
   $("#run-btn").disabled = working(p.status);
+  $("#cancel-btn").classList.toggle("hidden", !working(p.status));
+  $("#rename-btn").disabled = working(p.status);
+  $("#delete-btn").disabled = working(p.status);
+  $("#add-scene-btn").disabled = working(p.status);
   const dl = $("#download-link");
   if (p.output_url) { dl.classList.remove("hidden"); dl.href = p.output_url; }
   else dl.classList.add("hidden");
@@ -115,7 +119,13 @@ function renderProject(p) {
     d.innerHTML = `<div class="media">${media}</div>
       <div>
         <div class="num">مشهد ${i + 1}${s.duration ? " · " + s.duration.toFixed(1) + " ث" : ""}</div>
-        <div class="text"></div>
+        <textarea class="text-edit" rows="2"></textarea>
+        <div class="row">
+          <button class="btn small secondary text-save">حفظ النص</button>
+          <button class="btn small secondary up" title="فوق">↑</button>
+          <button class="btn small secondary down" title="تحت">↓</button>
+          <button class="btn small secondary del">حذف المشهد</button>
+        </div>
         <div class="row">
           <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
           <button class="btn small secondary">إعادة البحث</button>
@@ -129,7 +139,25 @@ function renderProject(p) {
           <button class="btn small secondary len-save">حفظ المدة</button>
         </div>
       </div>`;
-    d.querySelector(".text").textContent = s.text;
+    const te = d.querySelector(".text-edit");
+    te.value = s.text;
+    const locked = working(p.status);
+    d.querySelectorAll("button, input, textarea").forEach((el) => { el.disabled = locked; });
+    const act = async (path, method, body, msg) => {
+      try {
+        await api(`/api/projects/${p.id}${path}`, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (msg) toast(msg);
+        openProject(p.id);
+      } catch (e) { toast(e.message); }
+    };
+    d.querySelector(".text-save").onclick = () => act(`/scenes/${i}/text`, "POST", { text: te.value }, "اتحفظ النص");
+    d.querySelector(".up").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: -1 });
+    d.querySelector(".down").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: 1 });
+    d.querySelector(".del").onclick = () => { if (confirm("تحذف المشهد؟")) act(`/scenes/${i}`, "DELETE"); };
     const kw = d.querySelector(".kw");
     kw.value = s.keywords || "";
     d.querySelector("button").onclick = async () => {
@@ -191,6 +219,52 @@ $("#batch-btn").onclick = async () => {
   toast(`اتضاف ${r.queued.length} للطابور`);
   loadProjects();
   show("projects");
+};
+
+$("#cancel-btn").onclick = async () => {
+  if (!currentProject) return;
+  try {
+    await api(`/api/projects/${currentProject.id}/cancel`, { method: "POST" });
+    toast("هيقف بعد الخطوة الحالية");
+  } catch (e) { toast(e.message); }
+};
+
+$("#rename-btn").onclick = async () => {
+  if (!currentProject) return;
+  const title = prompt("الاسم الجديد", currentProject.title);
+  if (!title || !title.trim()) return;
+  try {
+    await api(`/api/projects/${currentProject.id}/rename`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    });
+    openProject(currentProject.id);
+  } catch (e) { toast(e.message); }
+};
+
+$("#delete-btn").onclick = async () => {
+  if (!currentProject || !confirm("تحذف المشروع وكل ملفاته؟")) return;
+  try {
+    await api(`/api/projects/${currentProject.id}`, { method: "DELETE" });
+    currentProject = null;
+    await loadProjects();
+    show("projects");
+  } catch (e) { toast(e.message); }
+};
+
+$("#add-scene-btn").onclick = async () => {
+  if (!currentProject) return;
+  const text = prompt("نص المشهد الجديد (هيتحط في الآخر)");
+  if (!text || !text.trim()) return;
+  try {
+    await api(`/api/projects/${currentProject.id}/scenes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, after: 9999 }),
+    });
+    openProject(currentProject.id);
+  } catch (e) { toast(e.message); }
 };
 
 $("#run-btn").onclick = async () => {
