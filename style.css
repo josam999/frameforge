@@ -124,3 +124,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   background: var(--panel2); border: 1px solid var(--acc1); padding: 10px 22px;
   border-radius: 10px; font-size: 14px; z-index: 50; }
 .empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: 15px; }
+
+
+.scene .text-edit { min-height: 64px; margin-bottom: 8px; }
+.scene button:disabled, .project-head button:disabled { opacity: .5; cursor: not-allowed; }
