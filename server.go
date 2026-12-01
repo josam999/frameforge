@@ -97,6 +97,9 @@ func NewServer(st *Store) http.Handler {
 		}
 		st.mu.Lock()
 		s.mergeSecrets(st.Settings)
+		if s.WatchDir == "" { // the watch folder has its own endpoint; keep it unless that page changed it
+			s.WatchDir, s.WatchEnabled = st.Settings.WatchDir, st.Settings.WatchEnabled
+		}
 		s.normalize()
 		st.Settings = s
 		err := saveSettings(st.dir, s)
