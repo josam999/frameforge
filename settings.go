@@ -33,6 +33,8 @@ type Settings struct {
 	MusicPath          string  `json:"music_path"`
 	MusicVolume        float64 `json:"music_volume"`
 	MusicDuck          bool    `json:"music_duck"`
+	MusicTrack         string  `json:"music_track"`
+	DuckPreset         string  `json:"duck_preset"` // light | medium | strong
 
 	PerformanceProfile string `json:"performance_profile"` // auto | low | high
 }
@@ -54,6 +56,7 @@ func defaultSettings() Settings {
 		CaptionsEnabled:    true,
 		MusicVolume:        0.18,
 		MusicDuck:          true,
+		DuckPreset:         "medium",
 		PerformanceProfile: "auto",
 	}
 }
