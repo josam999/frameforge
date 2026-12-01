@@ -48,9 +48,15 @@ func (st *Store) runPipeline(p *Project) {
 		p.Output = ""
 		p.addLog("run started")
 	})
-	if err := planScenes(st, p); err != nil {
-		st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
-		return
+	// Plan once. Re-runs keep the existing scenes so per-scene edits
+	// (keywords, voice) and fetched footage survive.
+	if len(p.Scenes) == 0 {
+		if err := planScenes(st, p); err != nil {
+			st.update(p, func() { p.Status, p.Error = "failed", err.Error() })
+			return
+		}
+	} else {
+		st.update(p, func() { p.addLog("re-run: keeping %d planned scenes", len(p.Scenes)) })
 	}
 	if len(p.Scenes) == 0 {
 		st.update(p, func() { p.Status, p.Error = "failed", "no scenes" })
