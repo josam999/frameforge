@@ -131,3 +131,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 .muted { color: var(--muted); font-size: 13px; }
 .small-select { width: auto; padding: 6px 10px; font-size: 13px; }
+
+.progress{height:6px;background:#2a2f3a;border-radius:3px;margin:8px 0;overflow:hidden}
+#p-progress-bar{height:100%;background:#ffd400;transition:width .4s}
+.errbox{background:#4a1f1f;color:#ffd0d0;padding:10px 12px;border-radius:8px;margin:8px 0;word-break:break-word}
