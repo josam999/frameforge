@@ -211,6 +211,26 @@ function renderProject(p) {
   });
 }
 
+$("#gen-btn").onclick = async () => {
+  const b = $("#gen-btn");
+  b.disabled = true; b.textContent = "بيكتب...";
+  try {
+    const r = await api("/api/script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idea: $("#gen-idea").value, url: $("#gen-url").value,
+        seconds: parseInt($("#gen-seconds").value, 10), language: $("#gen-lang").value,
+      }),
+    });
+    $("#new-script").value = r.script;
+    if (!$("#new-title").value.trim()) $("#new-title").value = $("#gen-idea").value.trim().slice(0, 40);
+    $("#gen-note").textContent = r.ai ? "اتكتب بـ Gemini، راجعه وعدّل." :
+      "مفيش مفتاح Gemini شغال فده هيكل بسيط، عدّله بنفسك أو ضيف المفتاح في الإعدادات.";
+  } catch (e) { toast(e.message); }
+  b.disabled = false; b.textContent = "اكتب السكريبت";
+};
+
 let TEMPLATES = [];
 async function loadStyles() {
   TEMPLATES = await api("/api/templates");
