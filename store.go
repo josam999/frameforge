@@ -19,6 +19,7 @@ type Scene struct {
 	Media     string  `json:"media"` // file name inside the project dir
 	MediaKind string  `json:"media_kind"`
 	Duration  float64 `json:"duration"`
+	Length    float64 `json:"length,omitempty"`   // min seconds on screen, 0 = auto
 	VoiceID   string  `json:"voice_id,omitempty"` // per-scene ElevenLabs voice, empty = default
 
 	narration string // narration file name, set during the voice stage
