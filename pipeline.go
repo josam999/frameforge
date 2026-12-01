@@ -131,6 +131,7 @@ func (st *Store) runPipeline(p *Project) {
 		})
 		return
 	}
+	st.finishUsage(p, out)
 	st.update(p, func() {
 		p.Status = "done"
 		p.Output = out
