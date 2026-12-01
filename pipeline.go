@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -24,7 +25,14 @@ const runTimeout = 20 * time.Minute
 
 // run executes a command and, on failure, returns an error that carries the
 // last lines of its stderr so the dashboard log shows the real reason.
+// ffThreads caps ffmpeg threads (0 = default). Set from the performance profile.
+var ffThreads atomic.Int32
+
 func run(name string, args ...string) error {
+	if n := ffThreads.Load(); name == "ffmpeg" && n > 0 {
+		t := strconv.Itoa(int(n))
+		args = append([]string{"-threads", t, "-filter_threads", t, "-filter_complex_threads", t}, args...)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -240,6 +248,7 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 		transition = "fade"
 	}
 	pf := s.perf()
+	ffThreads.Store(int32(pf.threads))
 
 	n := len(p.Scenes)
 	clips := make([]string, n)
