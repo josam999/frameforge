@@ -1,6 +1,6 @@
 # Changelog
 
-PRs are stacked. Merge in order, 1 to 22.
+PRs are stacked. Merge in order, 1 to 23.
 
 1. SRT export, per-scene ElevenLabs voice, re-run keeps scenes
 2. Batch queue and worker
@@ -24,5 +24,6 @@ PRs are stacked. Merge in order, 1 to 22.
 20. Watch folder: drop a .txt/.md script and it queues itself, done/failed folders
 21. Per-video report: duration, services used, rough cost per service
 22. Full dashboard redesign: design system (tokens, type scale, spacing, icons), cleaner project/scene/settings pages, loading skeletons, empty states, collapsible log, RTL-safe layout, phone layout
+23. Repo restructure: cmd/frameforge entry point, internal/app, internal/ffx, web/ for dashboard assets, docs/ARCHITECTURE.md, README layout section (no behaviour change)
 
 All API keys are entered in the Settings page and stored in data/settings.json (0600).
