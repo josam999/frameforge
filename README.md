@@ -12,14 +12,28 @@ On Termux: `pkg install golang ffmpeg`.
 ## Run
 
 ```
-go build -o frameforge .
+go build -o frameforge ./cmd/frameforge
 ./frameforge                      # http://127.0.0.1:8080
 ./frameforge -addr 0.0.0.0:8080   # open from another device
 ./frameforge -data mydata         # data directory (default ./data)
 ./frameforge -demo                # seed a demo project
 ```
 
+Or without building: `go run ./cmd/frameforge`.
+
 On start it checks that ffmpeg and ffprobe work and says so if not.
+
+## Project layout
+
+```
+cmd/frameforge/     main: flags, store, server, listen
+internal/app/       the product: store, pipeline, features, HTTP routes
+internal/ffx/       ffmpeg, HTTP and file helpers (no domain knowledge)
+web/                dashboard HTML, CSS, JS — embedded into the binary
+docs/ARCHITECTURE.md  what each file does and how a render flows
+```
+
+Tests live next to the code they cover. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full map.
 
 ## API keys
 
