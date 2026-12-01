@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200" viewBox="0 0 640 200" role="img" aria-label="FrameForge">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#e5307a"/>
+    </linearGradient>
+  </defs>
+  <rect x="20" y="30" width="140" height="140" rx="26" fill="url(#g)"/>
+  <rect x="42" y="52" width="96" height="96" rx="12" fill="none" stroke="#fff" stroke-width="7"/>
+  <path d="M74 78 L74 122 L116 100 Z" fill="#fff"/>
+  <g fill="#fff">
+    <rect x="30" y="58" width="8" height="12" rx="2"/><rect x="30" y="94" width="8" height="12" rx="2"/><rect x="30" y="130" width="8" height="12" rx="2"/>
+    <rect x="142" y="58" width="8" height="12" rx="2"/><rect x="142" y="94" width="8" height="12" rx="2"/><rect x="142" y="130" width="8" height="12" rx="2"/>
+  </g>
+  <text x="185" y="118" font-family="Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#1f2430">Frame<tspan fill="#e5307a">Forge</tspan></text>
+  <text x="187" y="150" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#6b7280">Script in, narrated video out</text>
+</svg>
