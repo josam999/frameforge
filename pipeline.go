@@ -243,12 +243,13 @@ func (st *Store) render(p *Project) (string, error) {
 			args = append(args, "-i", wsh)
 		}
 	}
-	if s.MusicPath != "" {
+	musicFile := st.musicFile()
+	if musicFile != "" {
 		musicIdx = 2*n + 1
 		if whooshPath == "" {
 			musicIdx = 2 * n
 		}
-		args = append(args, "-i", s.MusicPath)
+		args = append(args, "-i", musicFile)
 	}
 
 	var fc []string
@@ -304,14 +305,16 @@ func (st *Store) render(p *Project) (string, error) {
 		}
 		fc = append(fc, fmt.Sprintf("[%d:a]volume=%.2f,atrim=0:%.3f,afade=t=out:st=%.3f:d=2[mus]",
 			musicIdx, vol, total, fadeSt))
-		mix = append(mix, "[mus]")
+		if !duck { // when ducking, [mus] feeds the sidechain and only [musd] is mixed
+			mix = append(mix, "[mus]")
+		}
 	}
 
 	if duck {
 		// duck the music under the narration: sidechain compress [mus] by [key]
 		fc = append(fc, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0[key]",
 			strings.Join(keyMix, ""), len(keyMix)))
-		fc = append(fc, "[mus][key]sidechaincompress=threshold=0.02:ratio=6:attack=25:release=500[musd]")
+		fc = append(fc, "[mus][key]"+duckPreset(s.DuckPreset).filter()+"[musd]")
 		mix = append(mix, "[musd]")
 	}
 	fc = append(fc, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0[mix]",
