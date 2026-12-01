@@ -85,7 +85,18 @@ async function openProject(id) {
   }
 }
 
+const STAGES = ["planning", "assets", "voice", "rendering"];
+function renderProgress(p) {
+  const bar = $("#p-progress"), err = $("#p-error");
+  const idx = STAGES.indexOf(p.status);
+  bar.classList.toggle("hidden", idx < 0 && p.status !== "queued");
+  $("#p-progress-bar").style.width = (idx < 0 ? 5 : ((idx + 1) / STAGES.length) * 100) + "%";
+  err.classList.toggle("hidden", !(p.status === "failed" && p.error));
+  err.textContent = p.error ? "حصل خطأ: " + p.error : "";
+}
+
 function renderProject(p) {
+  renderProgress(p);
   $("#p-title").textContent = p.title;
   const st = $("#p-status");
   st.className = "badge " + (working(p.status) ? "working" : p.status);
