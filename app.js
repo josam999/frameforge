@@ -327,6 +327,55 @@ $("#run-btn").onclick = async () => {
 const BOOL_KEYS = ["use_gemini", "use_pexels", "use_pixabay", "fallback_voice",
   "cache_enabled", "sfx_enabled", "captions_enabled", "music_duck"];
 
+async function loadFonts() {
+  const info = await api("/api/fonts");
+  const sel = $("#caption-font");
+  const keep = sel.value;
+  sel.innerHTML = `<option value="">تلقائي (حسب لغة السكريبت)</option>` +
+    info.fonts.map((f) => `<option value="${f.family}" data-file="${f.file}">${f.family}</option>`).join("");
+  sel.value = keep;
+  $("#caption-note").textContent = info.styled_captions ? "" :
+    "الـ ffmpeg عندك مفيهوش libass، فهيستخدم الكابشن الكلاسيك.";
+  const rec = $("#font-recommended");
+  rec.innerHTML = "";
+  info.recommended.forEach((r) => {
+    const b = document.createElement("button");
+    b.className = "btn small secondary";
+    b.textContent = (r.installed ? "✓ " : "تنزيل ") + r.label;
+    b.disabled = r.installed;
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = "بيتنزل...";
+      try {
+        await api("/api/fonts/install", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: r.id }),
+        });
+        await loadFonts();
+        toast("اتنزل الخط");
+      } catch (e) { toast(e.message); loadFonts(); }
+    };
+    rec.appendChild(b);
+  });
+}
+
+$("#font-upload").onclick = async () => {
+  const f = $("#font-file").files[0];
+  if (!f) { toast("اختار ملف خط الأول"); return; }
+  try {
+    await api("/api/fonts?name=" + encodeURIComponent(f.name), { method: "POST", body: f });
+    await loadFonts();
+    toast("اترفع الخط");
+  } catch (e) { toast(e.message); }
+};
+
+$("#font-delete").onclick = async () => {
+  const o = $("#caption-font").selectedOptions[0];
+  if (!o || !o.dataset.file) return;
+  await api("/api/fonts/" + encodeURIComponent(o.dataset.file), { method: "DELETE" });
+  await loadFonts();
+};
+
 async function loadMusic() {
   const sel = $("#music-track");
   const names = await api("/api/music");
@@ -358,6 +407,7 @@ $("#music-delete").onclick = async () => {
 
 async function loadSettings() {
   await loadMusic();
+  await loadFonts();
   const s = await api("/api/settings");
   document.querySelectorAll("[data-set]").forEach((el) => {
     const k = el.dataset.set;
