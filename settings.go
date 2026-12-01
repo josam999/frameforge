@@ -18,6 +18,13 @@ type Settings struct {
 	ElevenLabsAPIKey  string `json:"elevenlabs_api_key"`
 	ElevenLabsVoiceID string `json:"elevenlabs_voice_id"`
 
+	YouTubeClientID     string `json:"youtube_client_id"`
+	YouTubeClientSecret string `json:"youtube_client_secret"`
+	YouTubeRefreshToken string `json:"youtube_refresh_token"`
+	TikTokClientKey     string `json:"tiktok_client_key"`
+	TikTokClientSecret  string `json:"tiktok_client_secret"`
+	TikTokRefreshToken  string `json:"tiktok_refresh_token"`
+
 	UseGemini     bool `json:"use_gemini"`
 	UsePexels     bool `json:"use_pexels"`
 	UsePixabay    bool `json:"use_pixabay"`
@@ -150,6 +157,10 @@ func (s Settings) masked() Settings {
 	s.PexelsAPIKey = maskKey(s.PexelsAPIKey)
 	s.PixabayAPIKey = maskKey(s.PixabayAPIKey)
 	s.ElevenLabsAPIKey = maskKey(s.ElevenLabsAPIKey)
+	s.YouTubeClientSecret = maskKey(s.YouTubeClientSecret)
+	s.YouTubeRefreshToken = maskKey(s.YouTubeRefreshToken)
+	s.TikTokClientSecret = maskKey(s.TikTokClientSecret)
+	s.TikTokRefreshToken = maskKey(s.TikTokRefreshToken)
 	return s
 }
 
@@ -168,6 +179,11 @@ func (s *Settings) mergeSecrets(old Settings) {
 	s.PexelsAPIKey = keepSecret(s.PexelsAPIKey, old.PexelsAPIKey)
 	s.PixabayAPIKey = keepSecret(s.PixabayAPIKey, old.PixabayAPIKey)
 	s.ElevenLabsAPIKey = keepSecret(s.ElevenLabsAPIKey, old.ElevenLabsAPIKey)
+	s.YouTubeClientSecret = keepSecret(s.YouTubeClientSecret, old.YouTubeClientSecret)
+	s.TikTokClientSecret = keepSecret(s.TikTokClientSecret, old.TikTokClientSecret)
+	// refresh tokens are only ever set by the connect flow, never by the form
+	s.YouTubeRefreshToken = old.YouTubeRefreshToken
+	s.TikTokRefreshToken = old.TikTokRefreshToken
 }
 
 // normalize clamps values to ranges the pipeline can handle.
