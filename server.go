@@ -77,6 +77,7 @@ func NewServer(st *Store) http.Handler {
 	registerManageRoutes(mux, st)
 	registerStyleRoutes(mux, st)
 	registerFontRoutes(mux, st)
+	registerUploadRoutes(mux, st)
 
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()
