@@ -95,10 +95,11 @@ func saveSettings(dir string, s Settings) error {
 
 // perfSpec maps the performance profile to concrete ffmpeg costs.
 type perfSpec struct {
-	maxH   int
-	fps    int
-	crf    int
-	preset string
+	maxH    int
+	fps     int
+	crf     int
+	preset  string
+	threads int // ffmpeg thread cap, 0 = ffmpeg default
 }
 
 func (s Settings) perf() perfSpec {
@@ -109,6 +110,9 @@ func (s Settings) perf() perfSpec {
 		} else {
 			p = "low"
 		}
+	}
+	if p == "phone" { // Termux / low-memory devices
+		return perfSpec{maxH: 480, fps: 20, crf: 28, preset: "ultrafast", threads: 2}
 	}
 	if p == "high" {
 		return perfSpec{maxH: 1080, fps: 30, crf: 20, preset: "medium"}
@@ -121,6 +125,9 @@ func (s Settings) frameSize() (int, int) {
 	pf := s.perf()
 	switch s.Orientation {
 	case "horizontal":
+		if pf.maxH <= 480 {
+			return 854, 480
+		}
 		if pf.maxH >= 1080 {
 			return 1920, 1080
 		}
@@ -128,6 +135,9 @@ func (s Settings) frameSize() (int, int) {
 	case "square":
 		return pf.maxH, pf.maxH
 	default: // vertical
+		if pf.maxH <= 480 {
+			return 480, 854
+		}
 		if pf.maxH >= 1080 {
 			return 1080, 1920
 		}
@@ -200,7 +210,7 @@ func (s *Settings) normalize() {
 		s.Orientation = "vertical"
 	}
 	switch s.PerformanceProfile {
-	case "auto", "low", "high":
+	case "auto", "low", "high", "phone":
 	default:
 		s.PerformanceProfile = "auto"
 	}
