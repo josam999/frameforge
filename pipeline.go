@@ -302,6 +302,9 @@ func (st *Store) renderOnce(p *Project, classic bool) (string, error) {
 		}
 	}
 	musicFile := st.musicFile(s)
+	if bed := st.buildMoodBed(p, s, starts, durs, total); bed != "" {
+		musicFile = bed
+	}
 	if musicFile != "" {
 		musicIdx = 2*n + 1
 		if whooshPath == "" {
