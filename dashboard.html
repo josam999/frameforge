@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrameForge</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <img src="/logo.svg" alt="FrameForge">
+  <div class="brand">FrameForge<small>من السكريبت للفيديو</small></div>
+  <nav>
+    <button data-view="projects" class="active">المشاريع</button>
+    <button data-view="new">مشروع جديد</button>
+    <button data-view="settings">الإعدادات</button>
+  </nav>
+</header>
+<main>
+
+<section id="view-projects">
+  <h1>مشاريعك</h1>
+  <div id="projects-list" class="cards"></div>
+</section>
+
+<section id="view-new" class="hidden">
+  <h1>مشروع جديد</h1>
+  <div class="field">
+    <label>اسم المشروع</label>
+    <input type="text" id="new-title" placeholder="مثال: فيديو عن القاهرة">
+  </div>
+  <div class="field">
+    <label>السكريبت</label>
+    <textarea id="new-script" placeholder="اكتب السكريبت هنا... عربي أو إنجليزي، والمخ (Gemini) هيقسمه لمشاهد ويطلع كلمات البحث"></textarea>
+  </div>
+  <button class="btn" id="create-btn">إنشاء وتشغيل</button>
+</section>
+
+<section id="view-project" class="hidden">
+  <div class="project-head">
+    <h1 id="p-title"></h1>
+    <span id="p-status" class="badge draft"></span>
+    <button class="btn small" id="run-btn">تشغيل</button>
+    <a class="btn small secondary hidden" id="download-link" download>تحميل الفيديو</a>
+  </div>
+  <div id="p-log-wrap" class="hidden">
+    <h2>السجل</h2>
+    <div class="log" id="p-log"></div>
+  </div>
+  <h2>المشاهد</h2>
+  <div id="p-scenes" class="scenes"></div>
+</section>
+
+<section id="view-settings" class="hidden">
+  <h1>الإعدادات</h1>
+
+  <div class="settings-group">
+    <h2>مفاتيح الـ APIs</h2>
+    <div class="grid2">
+      <div class="field"><label>Gemini API Key (تقسيم السكريبت لمشاهد)</label>
+        <input type="password" data-set="gemini_api_key" placeholder="AIza..."></div>
+      <div class="field"><label>Pexels API Key (فيديو وصور)</label>
+        <input type="password" data-set="pexels_api_key"></div>
+      <div class="field"><label>Pixabay API Key (فيديو وصور)</label>
+        <input type="password" data-set="pixabay_api_key"></div>
+      <div class="field"><label>ElevenLabs API Key (الصوت الواقعي)</label>
+        <input type="password" data-set="elevenlabs_api_key"></div>
+      <div class="field"><label>ElevenLabs Voice ID</label>
+        <input type="text" data-set="elevenlabs_voice_id"></div>
+      <div class="field"><label>Gemini Model</label>
+        <input type="text" data-set="gemini_model"></div>
+    </div>
+  </div>
+
+  <div class="settings-group">
+    <h2>المصادر</h2>
+    <div class="switchrow"><div>Gemini يقسم السكريبت<div class="desc">لو مقفول، كل سطر يبقى مشهد</div></div>
+      <label class="switch"><input type="checkbox" data-set="use_gemini"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>Pexels</div>
+      <label class="switch"><input type="checkbox" data-set="use_pexels"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>Pixabay</div>
+      <label class="switch"><input type="checkbox" data-set="use_pixabay"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>صوت بديل مجاني لو ElevenLabs مش موجود<div class="desc">Google TTS، جودة أقل</div></div>
+      <label class="switch"><input type="checkbox" data-set="fallback_voice"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>الكاش<div class="desc">مش هيدفع ولا يستنى على نفس المشهد مرتين</div></div>
+      <label class="switch"><input type="checkbox" data-set="cache_enabled"><span class="slider"></span></label></div>
+  </div>
+
+  <div class="settings-group">
+    <h2>المونتاج</h2>
+    <div class="grid2">
+      <div class="field"><label>الانتقال</label>
+        <select data-set="transition">
+          <option>fade</option><option>slideleft</option><option>slideright</option>
+          <option>wipeleft</option><option>wiperight</option><option>circleopen</option>
+          <option>dissolve</option><option>fadeblack</option><option>smoothleft</option>
+        </select></div>
+      <div class="field"><label>مدة الانتقال (ثانية)</label>
+        <input type="number" step="0.1" min="0.2" max="2" data-set="transition_duration"></div>
+      <div class="field"><label>الاتجاه</label>
+        <select data-set="orientation">
+          <option value="vertical">عمودي (ريلز)</option>
+          <option value="horizontal">أفقي (يوتيوب)</option>
+          <option value="square">مربع</option>
+        </select></div>
+      <div class="field"><label>حجم خط الكابشن (0 = تلقائي)</label>
+        <input type="number" min="0" data-set="caption_font_size"></div>
+    </div>
+    <div class="switchrow"><div>مؤثر صوتي (whoosh) على كل انتقال</div>
+      <label class="switch"><input type="checkbox" data-set="sfx_enabled"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>كابشنز على الفيديو</div>
+      <label class="switch"><input type="checkbox" data-set="captions_enabled"><span class="slider"></span></label></div>
+    <div class="field"><label>ملف موسيقى الخلفية (مسار على الجهاز)</label>
+      <input type="text" data-set="music_path" placeholder="/path/to/music.mp3"></div>
+    <div class="switchrow"><div>خفض الموسيقى أثناء الكلام (ducking)</div>
+      <label class="switch"><input type="checkbox" data-set="music_duck"><span class="slider"></span></label></div>
+  </div>
+
+  <div class="settings-group">
+    <h2>الأداء</h2>
+    <div class="field"><label>ملف الأداء حسب الجهاز</label>
+      <select data-set="performance_profile">
+        <option value="auto">تلقائي</option>
+        <option value="low">جهاز ضعيف (أسرع، جودة أخف، 720p)</option>
+        <option value="high">جهاز قوي (أعلى جودة، 1080p)</option>
+      </select></div>
+  </div>
+
+  <button class="btn" id="save-settings">حفظ الإعدادات</button>
+</section>
+
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
