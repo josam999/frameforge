@@ -69,6 +69,7 @@ func (st *Store) previewClip(p *Project, i int) (string, error) {
 		return "", errors.New("this scene has no footage yet")
 	}
 	s := st.effective(p)
+	ffThreads.Store(int32(s.perf().threads))
 	w, h := previewSize(s.frameSize())
 	dur := previewDur(sc)
 	name := fmt.Sprintf("preview_%03d.mp4", i)
