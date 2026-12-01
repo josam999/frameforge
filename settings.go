@@ -35,7 +35,11 @@ type Settings struct {
 	MusicVolume        float64 `json:"music_volume"`
 	MusicDuck          bool    `json:"music_duck"`
 	MusicTrack         string  `json:"music_track"`
-	DuckPreset         string  `json:"duck_preset"` // light | medium | strong
+	CaptionStyle       string  `json:"caption_style"` // classic | karaoke | word | box
+	CaptionColor       string  `json:"caption_color"`
+	CaptionHighlight   string  `json:"caption_highlight"`
+	CaptionFont        string  `json:"caption_font"` // font family, empty = automatic
+	DuckPreset         string  `json:"duck_preset"`  // light | medium | strong
 
 	PerformanceProfile string `json:"performance_profile"` // auto | low | high
 }
@@ -58,6 +62,9 @@ func defaultSettings() Settings {
 		MusicVolume:        0.18,
 		MusicDuck:          true,
 		DuckPreset:         "medium",
+		CaptionStyle:       "karaoke",
+		CaptionColor:       "#FFFFFF",
+		CaptionHighlight:   "#FFD400",
 		PerformanceProfile: "auto",
 	}
 }
@@ -186,6 +193,18 @@ func (s *Settings) normalize() {
 	default:
 		s.DuckPreset = "medium"
 	}
+	switch s.CaptionStyle {
+	case capClassic, capKaraoke, capWord, capBox:
+	default:
+		s.CaptionStyle = capKaraoke
+	}
+	if !hexColorRe.MatchString(s.CaptionColor) {
+		s.CaptionColor = "#FFFFFF"
+	}
+	if !hexColorRe.MatchString(s.CaptionHighlight) {
+		s.CaptionHighlight = "#FFD400"
+	}
+	s.CaptionFont = strings.TrimSpace(s.CaptionFont)
 	s.SfxVolume = clampF(s.SfxVolume, 0, 2, 0.5)
 	s.MusicVolume = clampF(s.MusicVolume, 0, 2, 0.18)
 	if s.CaptionFontSize < 0 || s.CaptionFontSize > 200 {
