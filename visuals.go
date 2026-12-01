@@ -270,6 +270,7 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 		}
 		st.update(p, func() {
 			sc.Media, sc.MediaKind = name, "image"
+			p.use().GeneratedCards++
 			p.addLog("scene %d: color card (no stock hit for %q)", idx+1, sc.Keywords)
 		})
 		return
@@ -284,6 +285,11 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 			if err := copyFile(cached, dest); err == nil {
 				st.update(p, func() {
 					sc.Media, sc.MediaKind = name, kind
+					if kind == "video" {
+						p.use().StockClips++
+					} else {
+						p.use().StockPhotos++
+					}
 					p.addLog("scene %d: %s %s (cache)", idx+1, kind, sc.Keywords)
 				})
 				return
@@ -299,6 +305,11 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	}
 	st.update(p, func() {
 		sc.Media, sc.MediaKind = name, kind
+		if kind == "video" {
+			p.use().StockClips++
+		} else {
+			p.use().StockPhotos++
+		}
 		p.addLog("scene %d: %s for %q", idx+1, kind, sc.Keywords)
 	})
 }
