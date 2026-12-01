@@ -120,6 +120,19 @@
       <label class="switch"><input type="checkbox" data-set="captions_enabled"><span class="slider"></span></label></div>
     <div class="field"><label>ملف موسيقى الخلفية (مسار على الجهاز)</label>
       <input type="text" data-set="music_path" placeholder="/path/to/music.mp3"></div>
+    <div class="field"><label>مكتبة الموسيقى (ارفع ملف صوت، واختار منها)</label>
+      <select data-set="music_track" id="music-track"></select>
+      <div class="row">
+        <input type="file" id="music-file" accept="audio/*">
+        <button class="btn small secondary" id="music-upload">رفع</button>
+        <button class="btn small secondary" id="music-delete">حذف المختار</button>
+      </div></div>
+    <div class="field"><label>قوة خفض الموسيقى تحت الصوت</label>
+      <select data-set="duck_preset">
+        <option value="light">خفيف</option>
+        <option value="medium">متوسط</option>
+        <option value="strong">قوي</option>
+      </select></div>
     <div class="switchrow"><div>خفض الموسيقى أثناء الكلام (ducking)</div>
       <label class="switch"><input type="checkbox" data-set="music_duck"><span class="slider"></span></label></div>
   </div>
