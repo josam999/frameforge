@@ -33,10 +33,10 @@ async function api(path, opts) {
 }
 
 const STATUS_AR = {
-  draft: "مسودة", planning: "التخطيط...", assets: "جلب المقاطع...",
+  draft: "مسودة", queued: "في الطابور", planning: "التخطيط...", assets: "جلب المقاطع...",
   voice: "توليد الصوت...", rendering: "المونتاج...", done: "جاهز", failed: "فشل",
 };
-const working = (s) => ["planning", "assets", "voice", "rendering"].includes(s);
+const working = (s) => ["queued", "planning", "assets", "voice", "rendering"].includes(s);
 
 function badge(status) {
   const cls = working(status) ? "working" : status;
@@ -162,6 +162,21 @@ $("#create-btn").onclick = async () => {
   });
   $("#new-title").value = ""; $("#new-script").value = "";
   openProject(p.id);
+};
+
+$("#batch-btn").onclick = async () => {
+  const parts = $("#batch-script").value.split(/^\s*---\s*$/m)
+    .map((t) => t.trim()).filter(Boolean);
+  if (!parts.length) { toast("اكتب سكريبت واحد على الأقل"); return; }
+  const r = await api("/api/batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: parts.map((script) => ({ title: "", script })) }),
+  });
+  $("#batch-script").value = "";
+  toast(`اتضاف ${r.queued.length} للطابور`);
+  loadProjects();
+  show("projects");
 };
 
 $("#run-btn").onclick = async () => {
