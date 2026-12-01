@@ -124,6 +124,10 @@ function renderProject(p) {
           <input class="voice" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
           <button class="btn small secondary voice-save">حفظ الصوت</button>
         </div>
+        <div class="row">
+          <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)">
+          <button class="btn small secondary len-save">حفظ المدة</button>
+        </div>
       </div>`;
     d.querySelector(".text").textContent = s.text;
     const kw = d.querySelector(".kw");
@@ -146,6 +150,16 @@ function renderProject(p) {
         body: JSON.stringify({ voice_id: vi.value }),
       });
       toast("اتحفظ، هيتطبق في التشغيل الجاي");
+    };
+    const li = d.querySelector(".len");
+    li.value = s.length || "";
+    d.querySelector(".len-save").onclick = async () => {
+      await api(`/api/projects/${p.id}/scenes/${i}/length`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seconds: parseFloat(li.value) || 0 }),
+      });
+      toast("اتحفظت المدة، هتتطبق في التشغيل الجاي");
     };
     sc.appendChild(d);
   });
