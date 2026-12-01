@@ -158,6 +158,9 @@ func (st *Store) translateProject(p *Project, lang string) (*Project, error) {
 	}
 	st.update(np, func() {
 		np.Lang = lang
+		if s.UseGemini && s.GeminiAPIKey != "" {
+			np.use().GeminiCalls++
+		}
 		np.Style, np.StyleName = style, styleName
 		np.addLog("translated copy of %q into %s", title, lang)
 	})
