@@ -31,6 +31,17 @@
     <input type="text" id="new-title" placeholder="مثال: فيديو عن القاهرة">
   </div>
   <div class="field">
+    <label>مفيش سكريبت؟ اكتب فكرة أو حط لينك مقال وأنا أكتبه</label>
+    <input type="text" id="gen-idea" placeholder="فكرة الفيديو، مثال: ليه القمر بيتغير شكله؟">
+    <input type="text" id="gen-url" placeholder="أو لينك مقال (اختياري)">
+    <div class="row">
+      <select id="gen-seconds"><option value="30">30 ثانية</option><option value="45" selected>45 ثانية</option><option value="60">دقيقة</option><option value="90">دقيقة ونص</option></select>
+      <select id="gen-lang"><option value="">نفس لغة الفكرة</option><option value="ar">عربي</option><option value="en">English</option></select>
+      <button class="btn small secondary" id="gen-btn">اكتب السكريبت</button>
+    </div>
+    <div id="gen-note" class="muted"></div>
+  </div>
+  <div class="field">
     <label>قالب</label>
     <select id="new-template"><option value="">الإعدادات العامة</option></select>
   </div>
