@@ -25,7 +25,9 @@ type encoder struct {
 
 func softEncoder() encoder {
 	return encoder{name: "libx264", build: func(crf int, preset string) []string {
-		return []string{"-c:v", "libx264", "-preset", preset, "-crf", strconv.Itoa(crf)}
+		// yuv420p is forced: the ass caption filter can hand the encoder yuv444p,
+		// which most phones and WhatsApp cannot play.
+		return []string{"-c:v", "libx264", "-preset", preset, "-crf", strconv.Itoa(crf), "-pix_fmt", "yuv420p"}
 	}}
 }
 
