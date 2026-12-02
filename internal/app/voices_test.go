@@ -62,10 +62,11 @@ func TestVoicePicker(t *testing.T) {
 		t.Fatalf("nameless clone: %d", r.Code)
 	}
 	r := call(h, "POST", "/api/voices/preview", `{"voice_id":"v1","text":"hi"}`)
-	if r.Code != 200 || !strings.Contains(r.Body.String(), "/api/voices/sample/voice_preview_v1.mp3") {
+	if r.Code != 200 || !strings.Contains(r.Body.String(), "/api/voices/sample/voice_preview_v1_") {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
 	}
-	if r := call(h, "GET", "/api/voices/sample/voice_preview_v1.mp3", ""); r.Code != 200 || r.Body.String() != "mp3data" {
+	sample := strings.Split(strings.Split(r.Body.String(), `"url":"`)[1], `"`)[0]
+	if r := call(h, "GET", sample, ""); r.Code != 200 || r.Body.String() != "mp3data" {
 		t.Fatalf("%d", r.Code)
 	}
 	if r := call(h, "GET", "/api/voices/sample/settings.json", ""); r.Code != 404 {
