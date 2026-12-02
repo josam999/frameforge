@@ -21,24 +21,22 @@
 
 Taken from the running app with a test project (a 3 scene Arabic script, stock footage from Pixabay, free Google voice). No API keys or personal data are visible. Headless Chrome cannot play H.264, so the video boxes show real frames taken from the rendered `output.mp4`.
 
+<p align="center">
+  <img width="860" src="docs/screenshots/project.svg" alt="A finished project: scenes, keywords and the video preview"><br>
+  <sub>Project page: run, preview, download the video and SRT, edit every scene</sub>
+</p>
+
 <table>
   <tr>
-    <td><img width="600" src="docs/screenshots/project.svg" alt="A finished project: scenes, keywords and the video preview"></td>
-    <td><img width="240" src="docs/screenshots/mobile.svg" alt="The same project at phone width"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Project page: run, preview, download video and SRT, edit every scene</sub></td>
-    <td align="center"><sub>Phone width (390 px)</sub></td>
-  </tr>
-  <tr>
-    <td><img width="420" src="docs/screenshots/new-project.svg" alt="New project: write a script or give an idea"></td>
-    <td><img width="420" src="docs/screenshots/settings.svg" alt="Settings: API key fields (empty)"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>New project: paste a script, or give an idea or an article link</sub></td>
-    <td align="center"><sub>Settings: where the API keys go (shown empty)</sub></td>
+    <td align="center"><img width="420" src="docs/screenshots/new-project.svg" alt="New project: write a script or give an idea"><br><sub>New project: paste a script, or give an idea or an article link</sub></td>
+    <td align="center"><img width="420" src="docs/screenshots/settings.svg" alt="Settings: API key fields (empty)"><br><sub>Settings: where the API keys go (shown empty)</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img width="300" src="docs/screenshots/mobile.svg" alt="The same project at phone width"><br>
+  <sub>The same project at phone width (390 px)</sub>
+</p>
 
 ## Features
 
@@ -195,7 +193,7 @@ This is the exact path that was run end to end, on Linux (Go 1.26, a Linux build
 
 Checked on Linux: build, `go vet`, `go test`, the run above, cancel, rerun, restart in the middle of a render (the project goes back to draft and can be run again), delete, the watch folder, Google voice without an ElevenLabs key, Arabic captions drawn on real footage.
 
-Not tested on a phone: the Termux steps, the dashboard in a phone browser, and render speed on phone hardware. The Settings screens were checked by reading the dashboard code; the same settings were applied to the test server through its API. YouTube and TikTok upload, hardware encoding, music and branding uploads and voice cloning were not tested at all.
+Not tested on a phone: the Termux steps, the dashboard in a phone browser, and render speed on phone hardware. The Settings page was opened and screenshotted in desktop Chrome (headless); the keys themselves were applied to the test server through its API, not typed into the form. YouTube and TikTok upload, hardware encoding, music and branding uploads and voice cloning were not tested at all.
 
 If something fails, open the project page and read its log: it now names the failing service (for example the Gemini model that returned an error, or an ElevenLabs plan limit).
 
@@ -210,6 +208,19 @@ Nothing is read from environment variables or the code. Open **Settings** in the
 | ElevenLabs | narration (falls back to Google TTS) |
 | YouTube client id/secret | direct upload (optional) |
 | TikTok client key/secret | direct upload as draft (optional) |
+
+## Update and troubleshooting
+
+**Updating.** Your settings and projects live in the `data` folder next to the program (`./data` by default). When you download a new ZIP and unzip it into a new folder, copy the old `data` folder into the new one first, or you start with empty settings and have to paste the keys again. Then run `bash scripts/install-play-farm.sh` from the new folder so `play_farm` points at it. (From the code's defaults, not tried on a phone.)
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Termux `ffmpeg` "link error" | Termux packages are out of date. Run `pkg update && pkg upgrade -y`, then install again. |
+| Port 8080 already in use | Another copy is running. `play_farm stop`, or start on another port: `FF_PORT=8081 play_farm`. |
+| Demo project stays on "assets" and Run says already running | Old build (fixed in this repository). Rebuild from the current ZIP. |
+| Scenes are plain colour cards and the script looks canned | No Gemini or Pixabay/Pexels key saved, or the Gemini model returned an error. Open the project page and read its log: it names the failing service and model. |
+| ElevenLabs voice error on a free plan | Library voices need a paid plan. Use a premade voice (the default is one) or leave the key empty for the free Google voice. |
+| `git clone` asks for a password and fails | The repository is private. Use the ZIP download (see the Termux steps). |
 
 ## Project layout
 
