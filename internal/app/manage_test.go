@@ -17,6 +17,7 @@ func newTestServer(t *testing.T) (*Store, http.Handler) {
 
 func call(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Host = "127.0.0.1:8080"
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec

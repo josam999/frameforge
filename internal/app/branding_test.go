@@ -83,7 +83,9 @@ func TestBrandingRender(t *testing.T) {
 }
 
 func newReq(method, path string, body *os.File) *http.Request {
-	return httptest.NewRequest(method, path, body)
+	r := httptest.NewRequest(method, path, body)
+	r.Host = "127.0.0.1:8080"
+	return r
 }
 
 func serve(h http.Handler, req *http.Request) *httptest.ResponseRecorder {

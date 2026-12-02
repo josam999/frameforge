@@ -335,7 +335,7 @@ func NewServer(st *Store) http.Handler {
 		http.ServeFile(w, r, filepath.Join(p.dir, name))
 	})
 
-	return mux
+	return secure(mux)
 }
 
 func writeJSON(w http.ResponseWriter, v interface{}) {
