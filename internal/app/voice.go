@@ -36,6 +36,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		if sc.VoiceID != "" {
 			voiceKey = sc.VoiceID
 		}
+		voiceKey += "|" + resolveModel(s)
 	case s.FallbackVoice:
 		provider = "google"
 	}
@@ -56,8 +57,13 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		if sc.VoiceID != "" {
 			voice = sc.VoiceID
 		}
-		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, out)
+		var used string
+		used, err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, resolveModel(s), out)
 		via = "elevenlabs"
+		if err == nil && used != resolveModel(s) {
+			st.update(p, func() { p.addLog("scene %d: model %s was refused, used %s", idx+1, resolveModel(s), used) })
+			via = "" // not the model the cache key says: do not cache it
+		}
 		if err != nil {
 			if strings.Contains(err.Error(), "402") {
 				pauseEleven() // plan limit: stop calling it for every scene
@@ -80,6 +86,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		switch via {
 		case "elevenlabs":
 			st.update(p, func() {
+				p.addLog("scene %d: narrated with ElevenLabs model %s", idx+1, resolveModel(s))
 				p.use().ElevenChars += len([]rune(sc.Text))
 				p.use().ElevenScenes++
 			})
@@ -126,13 +133,29 @@ func silence(out string, seconds float64) {
 
 // elevenLabsTTS posts the text to ElevenLabs (multilingual model handles
 // Arabic) and saves the mp3.
-func elevenLabsTTS(text, key, voiceID, out string) error {
+// If the chosen model is refused (400/404/422) it retries once with
+// eleven_multilingual_v2 and returns the model that was really used.
+func elevenLabsTTS(text, key, voiceID, model, out string) (string, error) {
+	if model == "" {
+		model = fallbackElevenModel
+	}
+	err := elevenLabsTTSOnce(text, key, voiceID, model, out)
+	if err != nil && model != fallbackElevenModel &&
+		(strings.Contains(err.Error(), " 400 ") || strings.Contains(err.Error(), " 404 ") || strings.Contains(err.Error(), " 422 ")) {
+		if err2 := elevenLabsTTSOnce(text, key, voiceID, fallbackElevenModel, out); err2 == nil {
+			return fallbackElevenModel, nil
+		}
+	}
+	return model, err
+}
+
+func elevenLabsTTSOnce(text, key, voiceID, model, out string) error {
 	if voiceID == "" {
 		voiceID = defaultElevenVoice
 	}
 	body, _ := json.Marshal(map[string]interface{}{
 		"text":     text,
-		"model_id": "eleven_multilingual_v2",
+		"model_id": model,
 	})
 	req, err := http.NewRequest("POST",
 		elBase+"/text-to-speech/"+voiceID, bytes.NewReader(body))
