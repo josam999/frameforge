@@ -83,6 +83,39 @@ Untested: these Termux steps were written from the project's flags and Termux's 
 
 Only do this on a network you trust. The dashboard has no login, and anyone who can reach the port can use your saved API keys.
 
+## Verified quick start (what was actually tested)
+
+This is the exact path that was run end to end, on Linux (Go 1.26, a Linux build of ffmpeg, a fresh copy of the repository), with real Gemini, Pixabay and ElevenLabs keys and the **phone** performance profile.
+
+1. Build and run:
+   ```
+   go build -o frameforge ./cmd/frameforge
+   ./frameforge
+   ```
+   It prints `FrameForge dashboard: http://127.0.0.1:8080`. The dashboard and its CSS, JS and logo load with HTTP 200.
+2. Open the dashboard, go to **الإعدادات (Settings)** and paste your keys, then press **حفظ الإعدادات (Save)**:
+
+   | Field in Settings | What it needs |
+   | --- | --- |
+   | Gemini API Key | a key from https://aistudio.google.com (keys do not always start with `AIza`) |
+   | Pixabay API Key | the key shown at https://pixabay.com/api/docs when you are signed in |
+   | ElevenLabs API Key | optional. Free plans can only use premade voices (the default voice is one) |
+
+   Keys are saved only in `data/settings.json` on your device (mode 0600) and are never part of the repository. Never paste a key into an issue, a chat or this README.
+3. In Settings > **الأداء (Performance)** choose **phone** (480p, 20 fps, ultrafast encoder, ffmpeg limited to 2 threads).
+4. Create a project: paste an Arabic or English script (or use the idea box to generate one), then press run.
+5. Expected result for a 4 to 7 scene script on this setup:
+   - the project log shows `Gemini planned N scenes`, one `video for "..."` line per scene, `narration ready`, `rendered scene i/N`, `subtitles: output.srt`, `done: output.mp4`;
+   - `data/projects/<id>/output.mp4` (H.264 video 480x854 at 20 fps plus AAC audio) and `output.srt`;
+   - measured: a 16 second video took about 33 seconds in total on a Linux machine and the file was about 3.4 MB; the same script with the free Google voice instead of ElevenLabs finished in about 25 seconds.
+6. Run the same project again and unchanged scenes come from the cache (a rerun took about 1 second).
+
+Checked on Linux: build, `go vet`, `go test`, the run above, cancel, rerun, restart in the middle of a render (the project goes back to draft and can be run again), delete, the watch folder, Google voice without an ElevenLabs key, Arabic captions drawn on real footage.
+
+Not tested on a phone: the Termux steps, the dashboard in a phone browser, and render speed on phone hardware. The Settings screens were checked by reading the dashboard code; the same settings were applied to the test server through its API. YouTube and TikTok upload, hardware encoding, music and branding uploads and voice cloning were not tested at all.
+
+If something fails, open the project page and read its log: it now names the failing service (for example the Gemini model that returned an error, or an ElevenLabs plan limit).
+
 ## Project layout
 
 ```
