@@ -100,6 +100,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		st.update(p, func() {
 			p.addLog("scene %d: voice failed, using %.1fs silence", idx+1, d)
 			sc.Duration = d
+			p.voiceFailed++
 		})
 		silence(out, d)
 		if provider == "none" { // nothing to retry later, so the silence is cacheable

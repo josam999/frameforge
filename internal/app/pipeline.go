@@ -29,7 +29,7 @@ func (st *Store) runPipeline(p *Project) {
 	}()
 
 	st.update(p, func() {
-		p.Status, p.Error = "planning", ""
+		p.Status, p.Error, p.Warning, p.voiceFailed = "planning", "", "", 0
 		p.cancelReq = false
 		p.Output = ""
 		p.resetProgress()
@@ -110,6 +110,10 @@ func (st *Store) runPipeline(p *Project) {
 	st.finishUsage(p, out)
 	st.update(p, func() {
 		p.Status = "done"
+		if p.voiceFailed > 0 {
+			p.Warning = fmt.Sprintf("%d of %d scenes have no narration (silent): check the voice settings and keys, then run again", p.voiceFailed, len(p.Scenes))
+			p.addLog("warning: %s", p.Warning)
+		}
 		p.Output = out
 		p.addLog("done: %s", out)
 	})

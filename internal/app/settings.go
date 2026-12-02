@@ -287,6 +287,9 @@ func (s *Settings) normalize() {
 		s.GeminiModel = defaultGeminiModel
 	}
 	s.ElevenLabsVoiceID = strings.TrimSpace(s.ElevenLabsVoiceID)
+	if s.ElevenLabsVoiceID != "" && !validVoiceID(s.ElevenLabsVoiceID) {
+		s.ElevenLabsVoiceID = defaultElevenVoice
+	}
 	if s.ElevenLabsVoiceID == "21m00Tcm4TlvDq8ikWAM" { // Rachel: library voice, paid plans only through the API
 		s.ElevenLabsVoiceID = defaultElevenVoice
 	}
@@ -299,4 +302,18 @@ func clampF(v, lo, hi, def float64) float64 {
 		return def
 	}
 	return v
+}
+
+// validVoiceID accepts the short alphanumeric ids ElevenLabs hands out and
+// rejects anything else, so a bad value never ends up inside a request URL.
+func validVoiceID(id string) bool {
+	if len(id) < 1 || len(id) > 64 {
+		return false
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
 }
