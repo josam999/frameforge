@@ -144,6 +144,17 @@ func (s Settings) perf() perfSpec {
 	return perfSpec{maxH: 720, fps: 24, crf: 26, preset: "veryfast"}
 }
 
+// intermediate is the encode used for the per-scene clips. They are encoded
+// again by the main pass, so they are written fast (ultrafast) and nearly
+// lossless (crf 16): the picture is compressed once with real care, not twice.
+func (p perfSpec) intermediate() perfSpec {
+	p.preset = "ultrafast"
+	if p.crf > 16 {
+		p.crf = 16
+	}
+	return p
+}
+
 // frameSize resolves the output dimensions from orientation + profile.
 func (s Settings) frameSize() (int, int) {
 	pf := s.perf()
