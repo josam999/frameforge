@@ -221,7 +221,7 @@ func (st *Store) setStyle(p *Project, s *Style, name string) error {
 	}
 	if before.Orientation != after.Orientation {
 		for _, sc := range p.Scenes {
-			sc.Media, sc.MediaKind = "", ""
+			sc.Media, sc.MediaKind, sc.Source = "", "", ""
 		}
 	}
 	p.Style, p.StyleName = s, name

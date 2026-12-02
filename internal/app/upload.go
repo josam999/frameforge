@@ -78,7 +78,7 @@ func (st *Store) attachMedia(p *Project, i int, name string, r io.Reader) error 
 		return err
 	}
 	st.update(p, func() {
-		sc.Media, sc.MediaKind = filepath.Base(dest), kind
+		sc.Media, sc.MediaKind, sc.Source = filepath.Base(dest), kind, ""
 		if p.Status == "done" {
 			p.Status, p.Output, p.Subtitles = "draft", "", ""
 		}
