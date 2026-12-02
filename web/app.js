@@ -137,9 +137,10 @@ function renderProgress(p) {
     const cur = stages.find((s) => s.state === "stopped" || s.state === "failed");
     note.textContent = "وقفت عند: " + STAGE_AR[cur.name] + ". اللي خلص متخزن، دوس تشغيل وهتكمل من عنده.";
   }
-  err.classList.toggle("hidden", !(p.status === "failed" && p.error));
-  err.innerHTML = p.error ? icon("alert", "ic") + "<div></div>" : "";
-  if (p.error) err.querySelector("div").textContent = "حصل خطأ: " + p.error;
+  const msg = p.status === "failed" && p.error ? "حصل خطأ: " + p.error : p.status === "done" && p.warning ? "تنبيه: " + p.warning : "";
+  err.classList.toggle("hidden", !msg);
+  err.innerHTML = msg ? icon("alert", "ic") + "<div></div>" : "";
+  if (msg) err.querySelector("div").textContent = msg;
 }
 
 function renderProject(p) {
