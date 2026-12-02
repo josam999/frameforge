@@ -23,16 +23,16 @@ Taken from the running app with a test project (a 3 scene Arabic script, stock f
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/screenshots/project.svg" alt="A finished project: scenes, keywords and the video preview"></td>
-    <td width="40%"><img src="docs/screenshots/mobile.svg" alt="The same project at phone width"></td>
+    <td><img width="600" src="docs/screenshots/project.svg" alt="A finished project: scenes, keywords and the video preview"></td>
+    <td><img width="240" src="docs/screenshots/mobile.svg" alt="The same project at phone width"></td>
   </tr>
   <tr>
     <td align="center"><sub>Project page: run, preview, download video and SRT, edit every scene</sub></td>
     <td align="center"><sub>Phone width (390 px)</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/new-project.svg" alt="New project: write a script or give an idea"></td>
-    <td><img src="docs/screenshots/settings.svg" alt="Settings: API key fields (empty)"></td>
+    <td><img width="420" src="docs/screenshots/new-project.svg" alt="New project: write a script or give an idea"></td>
+    <td><img width="420" src="docs/screenshots/settings.svg" alt="Settings: API key fields (empty)"></td>
   </tr>
   <tr>
     <td align="center"><sub>New project: paste a script, or give an idea or an article link</sub></td>
