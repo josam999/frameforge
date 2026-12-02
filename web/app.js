@@ -194,7 +194,7 @@ function renderProject(p) {
           <button class="btn small secondary">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
         </div>
         <div class="row">
-          <input class="voice" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
+          <input class="voice" list="voice-list" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
           <button class="btn small secondary voice-save">${icon("mic", "ic ic-sm")} حفظ الصوت</button>
         </div>
         <div class="row">
