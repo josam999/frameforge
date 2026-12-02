@@ -18,6 +18,7 @@ type Settings struct {
 	PixabayAPIKey     string `json:"pixabay_api_key"`
 	ElevenLabsAPIKey  string `json:"elevenlabs_api_key"`
 	ElevenLabsVoiceID string `json:"elevenlabs_voice_id"`
+	ElevenLabsModel   string `json:"elevenlabs_model"` // "" = best model the key supports
 
 	YouTubeClientID     string `json:"youtube_client_id"`
 	YouTubeClientSecret string `json:"youtube_client_secret"`
@@ -289,6 +290,7 @@ func (s *Settings) normalize() {
 	if s.ElevenLabsVoiceID == "21m00Tcm4TlvDq8ikWAM" { // Rachel: library voice, paid plans only through the API
 		s.ElevenLabsVoiceID = defaultElevenVoice
 	}
+	s.ElevenLabsModel = strings.TrimSpace(s.ElevenLabsModel)
 	s.MusicPath = strings.TrimSpace(s.MusicPath)
 }
 
