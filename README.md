@@ -1,19 +1,72 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="FrameForge" width="420">
+  <img src="web/logo.svg" alt="FrameForge logo" width="112">
 </p>
 
-# FrameForge
+<h1 align="center">FrameForge</h1>
 
-Turn a script (or just an idea) into a finished short video on your own machine or phone. One Go binary, no database, ffmpeg does the rendering. The dashboard is Arabic (RTL).
+<p align="center">
+  <b>From a script to a finished short video, on your own machine or phone.</b><br>
+  One Go binary. No database. ffmpeg renders. Arabic-first dashboard with correct RTL captions.
+</p>
 
-## Requirements
+<p align="center">
+  <a href="#quick-start">Quick start</a> &middot;
+  <a href="#run-it-on-your-phone-or-another-device">Phone (Termux)</a> &middot;
+  <a href="#the-play_farm-shortcut-termux">play_farm</a> &middot;
+  <a href="#verified-quick-start-what-was-actually-tested">What was tested</a> &middot;
+  <a href="#features">Features</a>
+</p>
 
-- Go 1.23 or newer (to build)
-- ffmpeg and ffprobe on PATH. For styled captions ffmpeg needs libass.
+## Screenshots
 
-On Termux: `pkg install golang ffmpeg`.
+Taken from the running app with a test project (a 3 scene Arabic script, stock footage from Pixabay, free Google voice). No API keys or personal data are visible. Headless Chrome cannot play H.264, so the video boxes show real frames taken from the rendered `output.mp4`.
 
-## Run
+<table>
+  <tr>
+    <td width="60%"><img src="docs/screenshots/project.svg" alt="A finished project: scenes, keywords and the video preview"></td>
+    <td width="40%"><img src="docs/screenshots/mobile.svg" alt="The same project at phone width"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Project page: run, preview, download video and SRT, edit every scene</sub></td>
+    <td align="center"><sub>Phone width (390 px)</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/new-project.svg" alt="New project: write a script or give an idea"></td>
+    <td><img src="docs/screenshots/settings.svg" alt="Settings: API key fields (empty)"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>New project: paste a script, or give an idea or an article link</sub></td>
+    <td align="center"><sub>Settings: where the API keys go (shown empty)</sub></td>
+  </tr>
+</table>
+
+## Features
+
+- Scene planning from a script, with keywords per scene
+- Script generation from an idea or an article link
+- Stock footage from Pexels/Pixabay, or your own video/image per scene
+- Narration with ElevenLabs, per-scene voice, free fallback voice
+- Transitions, whoosh sound effects, background music library with ducking
+- Captions are the main feature. Dashboard controls for style (karaoke, word-by-word, box, classic), font (installed, one-click downloads, or upload your own), size, colors (text, active word, outline, box), outline width, box opacity, position (top/middle/bottom), animation (pop, fade, slide), bold and uppercase, with a live preview and a real ffmpeg preview frame. Set them globally in Settings, or override them for one video on its project page. Arabic is shaped correctly through libass.
+- Video templates (reels, shorts, explainer, square) and saved style presets
+- Fast silent preview (360p) for one scene or the whole video
+- Edit, add, delete and reorder scenes; rename, cancel, delete projects
+- Batch queue: many scripts, one after another
+- `.srt` export
+- Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
+- Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
+- Staged, resumable rendering: scene clips and narration are cached per scene, so a stopped render continues where it stopped and editing one scene re-renders only that scene. Per-stage progress (with how many came from the cache) shows in the dashboard
+- Optional hardware video encoding (Settings > Performance): tested on your device, falls back to the normal encoder if it fails. It is not supported everywhere
+- Voice picker and ElevenLabs voice cloning, with a default voice per language (narration language only, there is no translation feature)
+- Music that follows the scene mood (tag each track, the bed crossfades by mood)
+- Script analysis: scores the hook in the first 3 seconds and suggests a scene split
+- Branding: logo watermark plus a fixed intro/outro on every video, off per project if you want
+- Watch folder: drop a `.txt`/`.md` script in a folder and it queues itself (done/ and failed/ subfolders)
+- Per-video report: duration, which services were used, rough cost per service
+
+## Quick start
+
+Requirements: Go 1.23 or newer (to build), and ffmpeg and ffprobe on PATH (for styled captions ffmpeg needs libass).
 
 ```
 go build -o frameforge ./cmd/frameforge
@@ -23,9 +76,7 @@ go build -o frameforge ./cmd/frameforge
 ./frameforge -demo                # seed a demo project
 ```
 
-Or without building: `go run ./cmd/frameforge`.
-
-On start it checks that ffmpeg and ffprobe work and says so if not.
+Or without building: `go run ./cmd/frameforge`. On start it checks that ffmpeg and ffprobe work and says so if not. On Termux the packages are `pkg install golang ffmpeg`.
 
 ## Run it on your phone or another device
 
@@ -72,6 +123,38 @@ Alternative to the ZIP: `git clone` works if you use a GitHub personal access to
 
 Untested: these Termux steps were written from the project's flags and Termux's standard commands and have not been run on a real phone by the author of this PR. The first build downloads nothing (no external Go modules) but can take a few minutes on a phone. If a step fails, the error text of that step is what to look at.
 
+### The play_farm shortcut (Termux)
+
+After the one-time setup below, typing `play_farm` in Termux does this:
+
+1. finds the project folder (the one you set it up from),
+2. if FrameForge already answers on the port, it just opens the dashboard,
+3. if an old FrameForge process is stuck and does not answer, it stops it first,
+4. builds the binary if it is missing or the code changed,
+5. starts the server in the background (log in `frameforge.log` inside the project folder),
+6. waits until the server answers (up to 40 seconds), then opens the dashboard in the phone browser.
+
+One-time setup, from the project folder (after you unzip it, as in the steps above):
+
+```
+cd ~/frameforge-main
+bash scripts/install-play-farm.sh
+```
+
+It creates a `play_farm` command in Termux's `bin` folder. If it says `bin` is not in your PATH, run the `echo ... >> ~/.bashrc` line it prints, then open a new Termux session.
+
+Use it:
+
+```
+play_farm          # start (or reopen) FrameForge
+play_farm stop     # stop it
+FF_PORT=8081 play_farm   # use another port if 8080 is taken
+```
+
+If you unzip a newer copy into a different folder, run `bash scripts/install-play-farm.sh` again from that folder. If the old folder was deleted, `play_farm` says so and tells you what to do.
+
+Checked on Linux: start, reopen when already running, a stuck (frozen) process being replaced, stop, a different program already holding the port (clear message, nothing killed), a missing project folder, a build error (shows the error and stops), and running without `pgrep`/`pkill`. Not tested on a phone: `am start` opening the browser (if it fails the script prints the address instead), `termux-wake-lock`, and the install script inside Termux.
+
 ### B. On a computer, use it from the phone or any other device
 
 1. Start it so it listens on your network:
@@ -116,18 +199,6 @@ Not tested on a phone: the Termux steps, the dashboard in a phone browser, and r
 
 If something fails, open the project page and read its log: it now names the failing service (for example the Gemini model that returned an error, or an ElevenLabs plan limit).
 
-## Project layout
-
-```
-cmd/frameforge/     main: flags, store, server, listen
-internal/app/       the product: store, pipeline, features, HTTP routes
-internal/ffx/       ffmpeg, HTTP and file helpers (no domain knowledge)
-web/                dashboard HTML, CSS, JS — embedded into the binary
-docs/ARCHITECTURE.md  what each file does and how a render flows
-```
-
-Tests live next to the code they cover. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full map.
-
 ## API keys
 
 Nothing is read from environment variables or the code. Open **Settings** in the dashboard and paste the keys. They are saved in `data/settings.json` (mode 0600) and the API only ever returns them masked. The app also works with no keys at all (colour-card visuals and the free Google voice).
@@ -140,29 +211,17 @@ Nothing is read from environment variables or the code. Open **Settings** in the
 | YouTube client id/secret | direct upload (optional) |
 | TikTok client key/secret | direct upload as draft (optional) |
 
-## Features
+## Project layout
 
-- Scene planning from a script, with keywords per scene
-- Script generation from an idea or an article link
-- Stock footage from Pexels/Pixabay, or your own video/image per scene
-- Narration with ElevenLabs, per-scene voice, free fallback voice
-- Transitions, whoosh sound effects, background music library with ducking
-- Captions are the main feature. Dashboard controls for style (karaoke, word-by-word, box, classic), font (installed, one-click downloads, or upload your own), size, colors (text, active word, outline, box), outline width, box opacity, position (top/middle/bottom), animation (pop, fade, slide), bold and uppercase, with a live preview and a real ffmpeg preview frame. Set them globally in Settings, or override them for one video on its project page. Arabic is shaped correctly through libass.
-- Video templates (reels, shorts, explainer, square) and saved style presets
-- Fast silent preview (360p) for one scene or the whole video
-- Edit, add, delete and reorder scenes; rename, cancel, delete projects
-- Batch queue: many scripts, one after another
-- `.srt` export
-- Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
-- Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
-- Staged, resumable rendering: scene clips and narration are cached per scene, so a stopped render continues where it stopped and editing one scene re-renders only that scene. Per-stage progress (with how many came from the cache) shows in the dashboard
-- Optional hardware video encoding (Settings > Performance): tested on your device, falls back to the normal encoder if it fails. It is not supported everywhere
-- Voice picker and ElevenLabs voice cloning, with a default voice per language (narration language only, there is no translation feature)
-- Music that follows the scene mood (tag each track, the bed crossfades by mood)
-- Script analysis: scores the hook in the first 3 seconds and suggests a scene split
-- Branding: logo watermark plus a fixed intro/outro on every video, off per project if you want
-- Watch folder: drop a `.txt`/`.md` script in a folder and it queues itself (done/ and failed/ subfolders)
-- Per-video report: duration, which services were used, rough cost per service
+```
+cmd/frameforge/     main: flags, store, server, listen
+internal/app/       the product: store, pipeline, features, HTTP routes
+internal/ffx/       ffmpeg, HTTP and file helpers (no domain knowledge)
+web/                dashboard HTML, CSS, JS — embedded into the binary
+docs/ARCHITECTURE.md  what each file does and how a render flows
+```
+
+Tests live next to the code they cover. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full map.
 
 ## Direct upload setup
 
