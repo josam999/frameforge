@@ -9,6 +9,7 @@ box.innerHTML = `<h2>الصوت (ElevenLabs)</h2>
   <div class="field"><label>الموديل (من الأعلى جودة للأقل)</label><select id="model-sel"><option value="">تلقائي: الأفضل المتاح على مفتاحك</option></select>
     <p class="muted" id="model-note"></p></div>
   <div class="field"><label>النوع</label><select id="voice-gender"><option value="">الكل</option><option value="male">مذكر</option><option value="female">مؤنث</option></select></div>
+  <div class="field"><label>اللهجة / اللكنة</label><select id="voice-accent"><option value="">الكل</option></select></div>
   <div class="field"><label>الصوت</label><select id="voice-sel"></select><p class="muted" id="voice-desc"></p></div>
   <div class="field"><label>اللغة (فاضي = الافتراضي لكل اللغات)</label><select id="voice-lang"><option value="">كل اللغات</option></select></div>
   <div class="field"><label>جملة التجربة</label><input type="text" id="voice-text" value="هل تعلم أن للأخطبوط ثلاثة قلوب؟"></div>
@@ -32,10 +33,11 @@ let voices = [], plan = "";
 
 function renderVoices() {
   const g = q("#voice-gender").value;
-  const list = voices.filter((v) => !g || v.gender === g);
+  const ac = q("#voice-accent").value;
+  const list = voices.filter((v) => (!g || v.gender === g) && (!ac || (v.accent || "") === ac));
   q("#voice-sel").innerHTML = list.map((v) =>
-    `<option value="${esc(v.id)}">${esc(v.name)} · ${GENDER[v.gender] || ""}${v.paid ? " · 💎 باقة مدفوعة" : ""}</option>`).join("");
-  q("#voice-note").textContent = `${voices.length} صوت على حسابك (الباقة: ${plan || "؟"}).` +
+    `<option value="${esc(v.id)}">${esc(v.name)} · ${GENDER[v.gender] || ""}${v.accent ? " · " + esc(v.accent) : ""}${v.paid ? " · 💎 باقة مدفوعة" : ""}</option>`).join("");
+  q("#voice-note").textContent = `${list.length} من ${voices.length} صوت على حسابك (الباقة: ${plan || "؟"}).` +
     (voices.some((v) => v.paid) ? " الأصوات اللي عليها 💎 محتاجة باقة مدفوعة عشان تشتغل من البرنامج." : "");
   showDesc();
 }
@@ -50,6 +52,10 @@ async function loadVoices() {
   q("#voice-list").innerHTML = voices.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}${v.paid ? " (مدفوع)" : ""}</option>`).join("");
   document.querySelectorAll("datalist#voice-list").forEach((d) => { if (d !== q("#voice-list")) d.remove(); });
   document.body.appendChild(q("#voice-list"));
+  const accents = [...new Set(voices.map((v) => v.accent).filter(Boolean))].sort();
+  const keep = q("#voice-accent").value;
+  q("#voice-accent").innerHTML = `<option value="">الكل</option>` + accents.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  q("#voice-accent").value = accents.includes(keep) ? keep : "";
   renderVoices();
   const langs = await api("/api/languages");
   q("#voice-lang").innerHTML = `<option value="">كل اللغات</option>` + langs.map((l) => `<option value="${l.code}">${l.label}</option>`).join("");
@@ -61,6 +67,7 @@ async function loadVoices() {
 }
 q("#voice-load").onclick = () => loadVoices().catch((e) => toast(e.message));
 q("#voice-gender").onchange = renderVoices;
+q("#voice-accent").onchange = renderVoices;
 q("#voice-sel").onchange = showDesc;
 q("#model-sel").onchange = async () => {
   try {
