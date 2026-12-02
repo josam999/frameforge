@@ -85,49 +85,70 @@ type pexelsPhotoResp struct {
 	} `json:"photos"`
 }
 
-func pexelsSearch(kind, query, key string, vertical bool) (string, error) {
+func pexelsSearch(kind, query, key string, vertical bool, used map[string]bool) (string, error) {
 	orient := "landscape"
 	if vertical {
 		orient = "portrait"
 	}
 	if kind == "video" {
-		u := fmt.Sprintf("https://api.pexels.com/videos/search?query=%s&per_page=1&orientation=%s",
+		u := fmt.Sprintf("https://api.pexels.com/videos/search?query=%s&per_page=8&orientation=%s",
 			url.QueryEscape(query), orient)
 		var r pexelsVideoResp
 		if err := httpGetJSON(u, map[string]string{"Authorization": key}, &r); err != nil {
 			return "", err
 		}
-		if len(r.Videos) == 0 || len(r.Videos[0].VideoFiles) == 0 {
-			return "", nil
+		var links []string
+		for _, v := range r.Videos {
+			files := v.VideoFiles
+			if len(files) == 0 {
+				continue
+			}
+			sort.Slice(files, func(a, b int) bool {
+				da, db := files[a].Width-1280, files[b].Width-1280
+				if da < 0 {
+					da = -da
+				}
+				if db < 0 {
+					db = -db
+				}
+				return da < db
+			})
+			links = append(links, files[0].Link)
 		}
-		files := r.Videos[0].VideoFiles
-		sort.Slice(files, func(a, b int) bool {
-			da, db := files[a].Width-1280, files[b].Width-1280
-			if da < 0 {
-				da = -da
-			}
-			if db < 0 {
-				db = -db
-			}
-			return da < db
-		})
-		return files[0].Link, nil
+		return firstUnused(links, used), nil
 	}
-	u := fmt.Sprintf("https://api.pexels.com/v1/search?query=%s&per_page=1&orientation=%s",
+	u := fmt.Sprintf("https://api.pexels.com/v1/search?query=%s&per_page=8&orientation=%s",
 		url.QueryEscape(query), orient)
 	var r pexelsPhotoResp
 	if err := httpGetJSON(u, map[string]string{"Authorization": key}, &r); err != nil {
 		return "", err
 	}
-	if len(r.Photos) == 0 {
-		return "", nil
-	}
-	for _, k := range []string{"large2x", "large", "original"} {
-		if v := r.Photos[0].Src[k]; v != "" {
-			return v, nil
+	var links []string
+	for _, ph := range r.Photos {
+		for _, k := range []string{"large2x", "large", "original"} {
+			if v := ph.Src[k]; v != "" {
+				links = append(links, v)
+				break
+			}
 		}
 	}
-	return "", nil
+	return firstUnused(links, used), nil
+}
+
+// firstUnused returns the first link no other scene uses. When every result is
+// already taken it returns the first one, so a scene is never left empty.
+func firstUnused(links []string, used map[string]bool) string {
+	for _, l := range links {
+		if l != "" && !used[l] {
+			return l
+		}
+	}
+	for _, l := range links {
+		if l != "" {
+			return l
+		}
+	}
+	return ""
 }
 
 type pixabayVideoResp struct {
@@ -145,37 +166,40 @@ type pixabayPhotoResp struct {
 	} `json:"hits"`
 }
 
-func pixabaySearch(kind, query, key string) (string, error) {
+func pixabaySearch(kind, query, key string, used map[string]bool) (string, error) {
 	if kind == "video" {
-		u := fmt.Sprintf("https://pixabay.com/api/videos/?key=%s&q=%s&per_page=3",
+		u := fmt.Sprintf("https://pixabay.com/api/videos/?key=%s&q=%s&per_page=10",
 			url.QueryEscape(key), url.QueryEscape(query))
 		var r pixabayVideoResp
 		if err := httpGetJSON(u, nil, &r); err != nil {
 			return "", err
 		}
-		if len(r.Hits) == 0 {
-			return "", nil
-		}
-		for _, size := range []string{"medium", "large", "small", "tiny"} {
-			if v := r.Hits[0].Videos[size]; v.URL != "" {
-				return v.URL, nil
+		var links []string
+		for _, h := range r.Hits {
+			for _, size := range []string{"medium", "large", "small", "tiny"} {
+				if v := h.Videos[size]; v.URL != "" {
+					links = append(links, v.URL)
+					break
+				}
 			}
 		}
-		return "", nil
+		return firstUnused(links, used), nil
 	}
-	u := fmt.Sprintf("https://pixabay.com/api/?key=%s&q=%s&per_page=3&image_type=photo",
+	u := fmt.Sprintf("https://pixabay.com/api/?key=%s&q=%s&per_page=10&image_type=photo",
 		url.QueryEscape(key), url.QueryEscape(query))
 	var r pixabayPhotoResp
 	if err := httpGetJSON(u, nil, &r); err != nil {
 		return "", err
 	}
-	if len(r.Hits) == 0 {
-		return "", nil
+	var links []string
+	for _, h := range r.Hits {
+		if h.LargeImageURL != "" {
+			links = append(links, h.LargeImageURL)
+		} else {
+			links = append(links, h.WebformatURL)
+		}
 	}
-	if v := r.Hits[0].LargeImageURL; v != "" {
-		return v, nil
-	}
-	return r.Hits[0].WebformatURL, nil
+	return firstUnused(links, used), nil
 }
 
 // fetchSceneAsset fills one scene's Media: stock video first, then photo,
@@ -190,6 +214,16 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	ext := ".mp4"
 	var link, kind string
 
+	// Clips other scenes already use, so this scene takes the next search result.
+	used := map[string]bool{}
+	st.mu.Lock()
+	for _, o := range p.Scenes {
+		if o != sc && o.Source != "" {
+			used[o.Source] = true
+		}
+	}
+	st.mu.Unlock()
+
 	type source struct {
 		name string
 		kind string
@@ -198,13 +232,13 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	var sources []source
 	if s.UsePexels && s.PexelsAPIKey != "" {
 		sources = append(sources,
-			source{"pexels", "video", func() (string, error) { return pexelsSearch("video", sc.Keywords, s.PexelsAPIKey, vertical) }},
-			source{"pexels", "photo", func() (string, error) { return pexelsSearch("photo", sc.Keywords, s.PexelsAPIKey, vertical) }})
+			source{"pexels", "video", func() (string, error) { return pexelsSearch("video", sc.Keywords, s.PexelsAPIKey, vertical, used) }},
+			source{"pexels", "photo", func() (string, error) { return pexelsSearch("photo", sc.Keywords, s.PexelsAPIKey, vertical, used) }})
 	}
 	if s.UsePixabay && s.PixabayAPIKey != "" {
 		sources = append(sources,
-			source{"pixabay", "video", func() (string, error) { return pixabaySearch("video", sc.Keywords, s.PixabayAPIKey) }},
-			source{"pixabay", "photo", func() (string, error) { return pixabaySearch("photo", sc.Keywords, s.PixabayAPIKey) }})
+			source{"pixabay", "video", func() (string, error) { return pixabaySearch("video", sc.Keywords, s.PixabayAPIKey, used) }},
+			source{"pixabay", "photo", func() (string, error) { return pixabaySearch("photo", sc.Keywords, s.PixabayAPIKey, used) }})
 	}
 
 	for _, src := range sources {
@@ -227,6 +261,7 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	if sc.ID == "" {
 		sc.ID = ffx.RandID()
 	}
+	sc.Source = link
 	tag := sc.ID
 	idx := 0
 	for i, x := range p.Scenes {
