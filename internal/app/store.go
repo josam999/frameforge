@@ -18,6 +18,7 @@ type Scene struct {
 	Keywords  string  `json:"keywords"`
 	Media     string  `json:"media"` // file name inside the project dir
 	MediaKind string  `json:"media_kind"`
+	Source    string  `json:"source,omitempty"` // stock link the media came from, used to avoid repeats
 	Duration  float64 `json:"duration"`
 	Length    float64 `json:"length,omitempty"`   // min seconds on screen, 0 = auto
 	VoiceID   string  `json:"voice_id,omitempty"` // per-scene ElevenLabs voice, empty = default
