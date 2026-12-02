@@ -430,8 +430,14 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			var ok bool
 			font, ok = st.defaultCaptionFont(arabic)
 			if !ok {
+				if _, err := st.installRecommendedFont("tajawal"); err == nil {
+					font, ok = st.defaultCaptionFont(arabic)
+					st.update(p, func() { p.addLog("no Arabic font installed: downloaded Tajawal for captions") })
+				}
+			}
+			if !ok {
 				st.update(p, func() {
-					p.addLog("no Arabic font installed: install one in Settings > Fonts or captions may show boxes")
+					p.addLog("no Arabic font installed and the download failed: install one in Settings > Fonts or captions may show boxes")
 				})
 			}
 		}

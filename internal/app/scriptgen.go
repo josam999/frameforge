@@ -1,12 +1,10 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"frameforge/internal/ffx"
 	"html"
 	"io"
 	"net"
@@ -124,14 +122,7 @@ func geminiText(s Settings, prompt string) (string, error) {
 	body, _ := json.Marshal(map[string]interface{}{
 		"contents": []map[string]interface{}{{"parts": []map[string]string{{"text": prompt}}}},
 	})
-	u := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", s.GeminiModel)
-	req, err := http.NewRequest("POST", u, bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-goog-api-key", s.GeminiAPIKey)
-	resp, err := ffx.HTTPDo(req)
+	resp, err := geminiPost(s, body)
 	if err != nil {
 		return "", err
 	}
@@ -237,22 +228,29 @@ func fallbackScript(req scriptRequest, article string) string {
 
 // generateScript returns the script and whether Gemini wrote it.
 func (st *Store) generateScript(req scriptRequest) (string, bool, error) {
+	text, ai, _, err := st.generateScriptWarn(req)
+	return text, ai, err
+}
+
+// generateScriptWarn also returns why Gemini was not used, if it failed.
+func (st *Store) generateScriptWarn(req scriptRequest) (string, bool, string, error) {
 	req.Idea = strings.TrimSpace(req.Idea)
 	req.URL = strings.TrimSpace(req.URL)
 	if req.Idea == "" && req.URL == "" {
-		return "", false, errors.New("write an idea or paste a link")
+		return "", false, "", errors.New("write an idea or paste a link")
 	}
 	if len([]rune(req.Idea)) > 1000 {
-		return "", false, errors.New("the idea is too long (1000 characters max)")
+		return "", false, "", errors.New("the idea is too long (1000 characters max)")
 	}
 	if req.Seconds < 15 || req.Seconds > 180 {
 		req.Seconds = 45
 	}
 	article := ""
+	warn := ""
 	if req.URL != "" {
 		a, err := fetchArticle(req.URL)
 		if err != nil {
-			return "", false, err
+			return "", false, "", err
 		}
 		article = a
 	}
@@ -263,12 +261,15 @@ func (st *Store) generateScript(req scriptRequest) (string, bool, error) {
 		out, err := geminiText(s, scriptPrompt(req, article))
 		if err == nil {
 			if text := cleanScript(out); text != "" {
-				return text, true, nil
+				return text, true, "", nil
 			}
+			warn = "Gemini returned an empty script"
+		} else {
+			warn = err.Error()
 		}
 		// fall through to the plain script when Gemini fails
 	}
-	return fallbackScript(req, article), false, nil
+	return fallbackScript(req, article), false, warn, nil
 }
 
 func registerScriptRoutes(mux *http.ServeMux, st *Store) {
@@ -278,11 +279,11 @@ func registerScriptRoutes(mux *http.ServeMux, st *Store) {
 			http.Error(w, "bad request", 400)
 			return
 		}
-		text, ai, err := st.generateScript(in)
+		text, ai, warn, err := st.generateScriptWarn(in)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		writeJSON(w, map[string]interface{}{"script": text, "ai": ai})
+		writeJSON(w, map[string]interface{}{"script": text, "ai": ai, "warning": warn})
 	})
 }

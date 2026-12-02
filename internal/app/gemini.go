@@ -32,15 +32,9 @@ Aim for 4-10 scenes. Script:
 		"contents":         []map[string]interface{}{{"parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]string{"responseMimeType": "application/json"},
 	})
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
-		s.GeminiModel, s.GeminiAPIKey)
-	greq, err := http.NewRequest("POST", url, bytes.NewReader(body))
+	resp, err := geminiPost(s, body)
 	if err != nil {
-		return planByLines(p)
-	}
-	greq.Header.Set("Content-Type", "application/json")
-	resp, err := ffx.HTTPDo(greq)
-	if err != nil {
+		st.update(p, func() { p.addLog("Gemini failed (%v), falling back to lines", err) })
 		return planByLines(p)
 	}
 	defer resp.Body.Close()
@@ -106,4 +100,44 @@ func planByLines(p *Project) error {
 	p.Scenes = scenes
 	p.addLog("planned %d scenes (one per line)", len(scenes))
 	return nil
+}
+
+// geminiFallbackModels are tried in order when the chosen model is gone (404),
+// out of free quota (429) or overloaded (5xx). Model names change often, so
+// one fixed name is not enough.
+var geminiFallbackModels = []string{"gemini-3.5-flash", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite"}
+
+// geminiPost sends the request to the configured model and then to the
+// fallbacks. The key goes in a header, never in the URL, so it cannot leak
+// into error text or logs. The caller closes the response body.
+func geminiPost(s Settings, body []byte) (*http.Response, error) {
+	models := []string{s.GeminiModel}
+	for _, m := range geminiFallbackModels {
+		if m != s.GeminiModel {
+			models = append(models, m)
+		}
+	}
+	var last error
+	for _, m := range models {
+		u := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", m)
+		req, err := http.NewRequest("POST", u, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("x-goog-api-key", s.GeminiAPIKey)
+		resp, err := ffx.HTTPDo(req)
+		if err != nil {
+			last = fmt.Errorf("%s: %w", m, err)
+			continue
+		}
+		switch resp.StatusCode {
+		case 404, 429, 500, 502, 503, 504:
+			resp.Body.Close()
+			last = fmt.Errorf("%s: %s", m, resp.Status)
+			continue
+		}
+		return resp, nil
+	}
+	return nil, fmt.Errorf("all Gemini models failed, last: %v", last)
 }

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
+	"time"
 )
 
 var arabicRe = regexp.MustCompile(`\p{Arabic}`)
@@ -49,7 +51,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 	var err error
 	via := ""
 	switch {
-	case s.ElevenLabsAPIKey != "":
+	case s.ElevenLabsAPIKey != "" && !elevenPaused():
 		voice := voiceFor(s, p.Lang)
 		if sc.VoiceID != "" {
 			voice = sc.VoiceID
@@ -57,6 +59,10 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, out)
 		via = "elevenlabs"
 		if err != nil {
+			if strings.Contains(err.Error(), "402") {
+				pauseEleven() // plan limit: stop calling it for every scene
+				err = fmt.Errorf("%w (ElevenLabs paused for 10 minutes, using the free voice; pick a premade voice or upgrade the plan)", err)
+			}
 			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
 			via = ""
 			if s.FallbackVoice {
@@ -122,7 +128,7 @@ func silence(out string, seconds float64) {
 // Arabic) and saves the mp3.
 func elevenLabsTTS(text, key, voiceID, out string) error {
 	if voiceID == "" {
-		voiceID = "21m00Tcm4TlvDq8ikWAM"
+		voiceID = defaultElevenVoice
 	}
 	body, _ := json.Marshal(map[string]interface{}{
 		"text":     text,
@@ -269,3 +275,12 @@ func chunkText(text string, max int) []string {
 	}
 	return chunks
 }
+
+// elevenPausedUntil is a unix time. After a 402 (plan does not allow the
+// voice) every later scene would fail the same way, so ElevenLabs is skipped
+// for a while and the free voice is used straight away.
+var elevenPausedUntil atomic.Int64
+
+func elevenPaused() bool { return time.Now().Unix() < elevenPausedUntil.Load() }
+
+func pauseEleven() { elevenPausedUntil.Store(time.Now().Add(10 * time.Minute).Unix()) }
