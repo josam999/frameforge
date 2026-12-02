@@ -47,6 +47,9 @@ type Project struct {
 	Lang      string                `json:"lang,omitempty"`       // output language code, empty = as written
 	Usage     *Usage                `json:"usage,omitempty"`      // per-video service usage for the report
 	Progress  map[string]*StageProg `json:"progress,omitempty"`   // per-stage progress of the last run
+	Warning   string                `json:"warning,omitempty"`    // finished, but something needs a look (e.g. silent scenes)
+
+	voiceFailed int // scenes of the current run that fell back to silence
 
 	dir string
 
