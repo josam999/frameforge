@@ -69,8 +69,8 @@ type Settings struct {
 
 func defaultSettings() Settings {
 	return Settings{
-		GeminiModel:         "gemini-2.0-flash",
-		ElevenLabsVoiceID:   "21m00Tcm4TlvDq8ikWAM",
+		GeminiModel:         defaultGeminiModel,
+		ElevenLabsVoiceID:   defaultElevenVoice,
 		UseGemini:           true,
 		UsePexels:           true,
 		UsePixabay:          true,
@@ -282,10 +282,13 @@ func (s *Settings) normalize() {
 		s.CaptionFontSize = 0
 	}
 	s.GeminiModel = strings.TrimSpace(s.GeminiModel)
-	if s.GeminiModel == "" {
-		s.GeminiModel = "gemini-2.0-flash"
+	if s.GeminiModel == "" || retiredGeminiModels[s.GeminiModel] {
+		s.GeminiModel = defaultGeminiModel
 	}
 	s.ElevenLabsVoiceID = strings.TrimSpace(s.ElevenLabsVoiceID)
+	if s.ElevenLabsVoiceID == "21m00Tcm4TlvDq8ikWAM" { // Rachel: library voice, paid plans only through the API
+		s.ElevenLabsVoiceID = defaultElevenVoice
+	}
 	s.MusicPath = strings.TrimSpace(s.MusicPath)
 }
 
