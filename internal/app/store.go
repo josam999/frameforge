@@ -27,6 +27,7 @@ type Scene struct {
 	ExtraSrc  []string `json:"extra_src,omitempty"` // where the extra shots came from, to avoid repeats
 
 	narration string // narration file name, set during the voice stage
+	words     string // word-timings sidecar (free voice), for word-by-word captions
 }
 
 // Project is one video job with its pipeline state.
