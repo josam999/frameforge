@@ -73,6 +73,8 @@ func NewServer(st *Store) http.Handler {
 	registerPreviewRoutes(mux, st)
 	registerPublishRoutes(mux, st)
 	registerExtraRoutes(mux, st)
+	registerMetaRoutes(mux, st)
+	registerBulkRoutes(mux, st)
 
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()
