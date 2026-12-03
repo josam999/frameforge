@@ -37,6 +37,12 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 			voiceKey = sc.VoiceID
 		}
 		voiceKey += "|" + resolveModel(s)
+	case s.EdgeTTS:
+		provider = "edge"
+		voiceKey = edgeVoiceFor(s, p.Lang)
+		if sc.VoiceID != "" && strings.HasSuffix(sc.VoiceID, "Neural") {
+			voiceKey = sc.VoiceID
+		}
 	case s.FallbackVoice:
 		provider = "google"
 	}
@@ -71,6 +77,21 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 			}
 			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
 			via = ""
+			if s.EdgeTTS {
+				err = st.edgeNarrate(p, sc, idx, s, out)
+				via = "edge"
+			}
+			if err != nil && s.FallbackVoice {
+				err = googleTTSLang(sc.Text, out, p.Lang)
+				via = "google"
+			}
+		}
+	case s.EdgeTTS:
+		err = st.edgeNarrate(p, sc, idx, s, out)
+		via = "edge"
+		if err != nil {
+			st.update(p, func() { p.addLog("scene %d: Edge voice failed: %v", idx+1, err) })
+			via = ""
 			if s.FallbackVoice {
 				err = googleTTSLang(sc.Text, out, p.Lang)
 				via = "google"
@@ -89,6 +110,11 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 				p.addLog("scene %d: narrated with ElevenLabs model %s", idx+1, resolveModel(s))
 				p.use().ElevenChars += len([]rune(sc.Text))
 				p.use().ElevenScenes++
+			})
+		case "edge":
+			st.update(p, func() {
+				p.addLog("scene %d: narrated with the free Microsoft voice", idx+1)
+				p.use().LocalTTSScenes++
 			})
 		case "google":
 			st.update(p, func() { p.use().LocalTTSScenes++ })
