@@ -227,6 +227,16 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 		if len(words) == 0 {
 			continue
 		}
+		// Displayed words drop surrounding punctuation (dots, Arabic
+		// ، ؛ ؟ ...). Timing keeps the original words untouched; a word
+		// that is only punctuation keeps its text so it never blanks.
+		dw := make([]string, len(words))
+		for k, w := range words {
+			dw[k] = strings.TrimFunc(w, unicode.IsPunct)
+			if dw[k] == "" {
+				dw[k] = w
+			}
+		}
 		t0, t1 := speechSpan(sc, starts[i], durs[i])
 		wd, ok := realWordDurations(pdir, sc, len(words))
 		if !ok {
@@ -234,13 +244,13 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 		}
 		switch o.Style {
 		case capBox:
-			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), tag, fix(strings.Join(words, " ")))
+			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), tag, fix(strings.Join(dw, " ")))
 		case capWord:
 			t := t0
-			for k, w := range words {
+			for k := range words {
 				end := t + wd[k]
 				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-					assTime(t), assTime(end), tag, fix(w))
+					assTime(t), assTime(end), tag, fix(dw[k]))
 				t = end
 			}
 		default: // karaoke
@@ -251,10 +261,10 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 				// build). One exactly-timed word on screen at a time is
 				// always correct.
 				t := t0
-				for k, w := range words {
+				for k := range words {
 					end := t + wd[k]
 					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-						assTime(t), assTime(end), tag, fix(w))
+						assTime(t), assTime(end), tag, fix(dw[k]))
 					t = end
 				}
 				continue
@@ -264,12 +274,12 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 			for _, pg := range pages(words, perPage) {
 				start := t
 				var line strings.Builder
-				for _, w := range pg {
+				for range pg {
 					cs := int(wd[k]*100 + 0.5)
 					if cs < 1 {
 						cs = 1
 					}
-					fmt.Fprintf(&line, "{\\k%d}%s ", cs, fix(w))
+					fmt.Fprintf(&line, "{\\k%d}%s ", cs, fix(dw[k]))
 					t += wd[k]
 					k++
 				}
