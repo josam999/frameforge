@@ -87,7 +87,9 @@ func (st *Store) deleteMusic(name string) error {
 // chosen library track if it still exists.
 func (st *Store) musicFile(s Settings) string {
 	if s.MusicPath != "" {
-		return s.MusicPath
+		if _, err := os.Stat(s.MusicPath); err == nil {
+			return s.MusicPath
+		}
 	}
 	if s.MusicTrack != "" {
 		if name, err := cleanMusicName(s.MusicTrack); err == nil {
