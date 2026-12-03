@@ -166,6 +166,12 @@ func speechSpan(sc *Scene, start, sceneLen float64) (float64, float64) {
 
 // buildASS writes the whole video's captions as one ASS script.
 func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
+	return buildASSDir("", scenes, starts, durs, o)
+}
+
+// buildASSDir is buildASS with the project dir, so scenes narrated by the
+// free voice can use their measured word timings.
+func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts) string {
 	size := o.Size
 	if size <= 0 {
 		size = int(float64(o.H) * 0.055)
@@ -222,7 +228,10 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 			continue
 		}
 		t0, t1 := speechSpan(sc, starts[i], durs[i])
-		wd := wordDurations(words, t1-t0)
+		wd, ok := realWordDurations(pdir, sc, len(words))
+		if !ok {
+			wd = wordDurations(words, t1-t0)
+		}
 		switch o.Style {
 		case capBox:
 			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), tag, fix(strings.Join(words, " ")))
