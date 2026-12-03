@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"path"
 	"path/filepath"
@@ -139,7 +140,7 @@ func NewServer(st *Store) http.Handler {
 			Template string `json:"template"`
 			Preset   string `json:"preset"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Script == "" {
+		if err := decode(r, &in); err != nil || in.Script == "" {
 			http.Error(w, "title and script required", 400)
 			return
 		}
@@ -320,8 +321,12 @@ func NewServer(st *Store) http.Handler {
 		var in struct {
 			Items []batchItem `json:"items"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in.Items) == 0 {
+		if err := decode(r, &in); err != nil || len(in.Items) == 0 {
 			http.Error(w, "items required", 400)
+			return
+		}
+		if len(in.Items) > maxBatchItems {
+			http.Error(w, fmt.Sprintf("too many scripts in one batch: %d, the limit is %d", len(in.Items), maxBatchItems), 400)
 			return
 		}
 		ids, err := st.enqueueBatch(in.Items)
