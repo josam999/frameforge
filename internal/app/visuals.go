@@ -85,6 +85,19 @@ type pexelsPhotoResp struct {
 	} `json:"photos"`
 }
 
+// pexelsSearchKeys tries each configured Pexels key in order.
+func pexelsSearchKeys(kind, query, rawKeys string, vertical bool, used map[string]bool) (string, error) {
+	var last error
+	for _, key := range keyPool(rawKeys) {
+		u, err := pexelsSearch(kind, query, key, vertical, used)
+		if err == nil {
+			return u, nil
+		}
+		last = err
+	}
+	return "", last
+}
+
 func pexelsSearch(kind, query, key string, vertical bool, used map[string]bool) (string, error) {
 	orient := "landscape"
 	if vertical {
@@ -166,6 +179,19 @@ type pixabayPhotoResp struct {
 	} `json:"hits"`
 }
 
+// pixabaySearchKeys tries each configured Pixabay key in order.
+func pixabaySearchKeys(kind, query, rawKeys string, used map[string]bool) (string, error) {
+	var last error
+	for _, key := range keyPool(rawKeys) {
+		u, err := pixabaySearch(kind, query, key, used)
+		if err == nil {
+			return u, nil
+		}
+		last = err
+	}
+	return "", last
+}
+
 func pixabaySearch(kind, query, key string, used map[string]bool) (string, error) {
 	if kind == "video" {
 		u := fmt.Sprintf("https://pixabay.com/api/videos/?key=%s&q=%s&per_page=10",
@@ -239,13 +265,13 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	}
 	if s.UsePexels && s.PexelsAPIKey != "" {
 		sources = append(sources,
-			source{"pexels", "video", func() (string, error) { return pexelsSearch("video", sc.Keywords, s.PexelsAPIKey, vertical, used) }},
-			source{"pexels", "photo", func() (string, error) { return pexelsSearch("photo", sc.Keywords, s.PexelsAPIKey, vertical, used) }})
+			source{"pexels", "video", func() (string, error) { return pexelsSearchKeys("video", sc.Keywords, s.PexelsAPIKey, vertical, used) }},
+			source{"pexels", "photo", func() (string, error) { return pexelsSearchKeys("photo", sc.Keywords, s.PexelsAPIKey, vertical, used) }})
 	}
 	if s.UsePixabay && s.PixabayAPIKey != "" {
 		sources = append(sources,
-			source{"pixabay", "video", func() (string, error) { return pixabaySearch("video", sc.Keywords, s.PixabayAPIKey, used) }},
-			source{"pixabay", "photo", func() (string, error) { return pixabaySearch("photo", sc.Keywords, s.PixabayAPIKey, used) }})
+			source{"pixabay", "video", func() (string, error) { return pixabaySearchKeys("video", sc.Keywords, s.PixabayAPIKey, used) }},
+			source{"pixabay", "photo", func() (string, error) { return pixabaySearchKeys("photo", sc.Keywords, s.PixabayAPIKey, used) }})
 	}
 
 	for _, src := range sources {
