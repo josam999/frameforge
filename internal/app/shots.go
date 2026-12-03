@@ -69,10 +69,10 @@ func (st *Store) fetchExtraShots(p *Project, sc *Scene, s Settings, count int) {
 	}
 	var srcs []src
 	if s.UsePexels && s.PexelsAPIKey != "" {
-		srcs = append(srcs, src{"pexels", func() (string, error) { return pexelsSearch("video", kw, s.PexelsAPIKey, vertical, used) }})
+		srcs = append(srcs, src{"pexels", func() (string, error) { return pexelsSearchKeys("video", kw, s.PexelsAPIKey, vertical, used) }})
 	}
 	if s.UsePixabay && s.PixabayAPIKey != "" {
-		srcs = append(srcs, src{"pixabay", func() (string, error) { return pixabaySearch("video", kw, s.PixabayAPIKey, used) }})
+		srcs = append(srcs, src{"pixabay", func() (string, error) { return pixabaySearchKeys("video", kw, s.PixabayAPIKey, used) }})
 	}
 	for j := 0; j < count; j++ {
 		link := ""
