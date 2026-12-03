@@ -64,7 +64,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 			voice = sc.VoiceID
 		}
 		var used string
-		used, err = elevenLabsTTS(sc.Text, s.ElevenLabsAPIKey, voice, resolveModel(s), out)
+		used, err = elevenLabsTTSKeys(sc.Text, s.ElevenLabsAPIKey, voice, resolveModel(s), out)
 		via = "elevenlabs"
 		if err == nil && used != resolveModel(s) {
 			st.update(p, func() { p.addLog("scene %d: model %s was refused, used %s", idx+1, resolveModel(s), used) })
@@ -156,6 +156,26 @@ func estimateDuration(text string) float64 {
 func silence(out string, seconds float64) {
 	ffx.Run("ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
 		"-t", fmt.Sprintf("%.3f", seconds), out)
+}
+
+// elevenLabsTTSKeys tries each configured key in order (several keys can be
+// separated by commas or new lines). A key that is refused or out of quota
+// hands over to the next one, so one exhausted free key does not silence the
+// video.
+func elevenLabsTTSKeys(text, rawKeys, voiceID, model, out string) (string, error) {
+	keys := keyPool(rawKeys)
+	if len(keys) == 0 {
+		return model, fmt.Errorf("no ElevenLabs API key")
+	}
+	var last error
+	for _, key := range keys {
+		m, err := elevenLabsTTS(text, key, voiceID, model, out)
+		if err == nil {
+			return m, nil
+		}
+		last = err
+	}
+	return model, last
 }
 
 // elevenLabsTTS posts the text to ElevenLabs (multilingual model handles
