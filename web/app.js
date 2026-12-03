@@ -437,7 +437,7 @@ async function loadPublishInfo() {
   try {
     const s = await api("/api/publish/status");
     const f = (n, v) => `${n}: ${v.connected ? "متصل ✓" : v.configured ? "جاهز للربط" : "مش مضبوط"}`;
-    $("#publish-info").textContent = `${f("YouTube", s.youtube)} | ${f("TikTok", s.tiktok)}` +
+    $("#publish-info").textContent = `${f("YouTube", s.youtube)} | ${f("TikTok", s.tiktok)} | Instagram: ${s.instagram.connected ? "جاهز ✓" : "مش مضبوط"}` +
       ` | Redirect URI لـ YouTube: ${s.youtube.redirect_uri} | لـ TikTok: ${s.tiktok.redirect_uri}`;
   } catch (e) { /* settings page still works without it */ }
 }
@@ -459,6 +459,7 @@ async function publish(btn, provider) {
 }
 $("#yt-pub-btn").onclick = (ev) => publish(ev.target, "youtube");
 $("#tt-pub-btn").onclick = (ev) => publish(ev.target, "tiktok");
+$("#ig-pub-btn").onclick = (ev) => publish(ev.target, "instagram");
 loadPublishInfo();
 
 $("#run-btn").onclick = async () => {
