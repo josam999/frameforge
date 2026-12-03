@@ -518,7 +518,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			}
 		}
 		assPath := filepath.Join(p.dir, "captions.ass")
-		assScript = buildASS(p.Scenes, starts, durs, capOptsOf(s, w, h, font))
+		assScript = buildASSDir(p.dir, p.Scenes, starts, durs, capOptsOf(s, w, h, font))
 		if err := os.WriteFile(assPath, []byte(assScript), 0o644); err != nil {
 			return "", err
 		}
