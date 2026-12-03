@@ -233,6 +233,10 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 		get  func() (string, error)
 	}
 	var sources []source
+	if aiFootageConfigured(s) {
+		sources = append(sources,
+			source{"minimax", "video", func() (string, error) { return minimaxVideo(sc.Keywords, s.MiniMaxKey, s.MiniMaxModel) }})
+	}
 	if s.UsePexels && s.PexelsAPIKey != "" {
 		sources = append(sources,
 			source{"pexels", "video", func() (string, error) { return pexelsSearch("video", sc.Keywords, s.PexelsAPIKey, vertical, used) }},
