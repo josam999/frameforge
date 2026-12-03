@@ -28,6 +28,13 @@ type sceneView struct {
 	Duration  float64 `json:"duration"`
 	VoiceID   string  `json:"voice_id,omitempty"`
 	Length    float64 `json:"length,omitempty"`
+	// smart director plan, empty when the switch is off
+	Role        string   `json:"role,omitempty"`
+	Pacing      string   `json:"pacing,omitempty"`
+	CaptionMode string   `json:"caption_mode,omitempty"`
+	Transition  string   `json:"transition,omitempty"`
+	Energy      float64  `json:"energy,omitempty"`
+	Emphasis    []string `json:"emphasis,omitempty"`
 }
 
 type projectView struct {
@@ -70,6 +77,7 @@ func NewServer(st *Store) http.Handler {
 	registerFontRoutes(mux, st)
 	registerUploadRoutes(mux, st)
 	registerScriptRoutes(mux, st)
+	registerTrendsRoutes(mux, st)
 	registerPreviewRoutes(mux, st)
 	registerPublishRoutes(mux, st)
 	registerExtraRoutes(mux, st)
@@ -165,7 +173,8 @@ func NewServer(st *Store) http.Handler {
 		}
 		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff, Stages: p.stageViews(), Percent: p.percent()}
 		for _, sc := range p.Scenes {
-			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID, Length: sc.Length}
+			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID, Length: sc.Length,
+				Role: sc.Role, Pacing: sc.Pacing, CaptionMode: sc.CaptionMode, Transition: sc.Transition, Energy: sc.Energy, Emphasis: sc.Emphasis}
 			if sc.Media != "" {
 				sv.MediaURL = "/files/" + p.ID + "/" + sc.Media
 			}
