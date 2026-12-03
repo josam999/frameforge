@@ -28,6 +28,17 @@ Aim for 4-10 scenes. Script:
 
 ` + p.Script
 
+	if openAIConfigured(s) {
+		text, err := openAIText(s, prompt)
+		if err == nil && applyScenePlan(st, p, text, "script provider") {
+			return nil
+		}
+		st.update(p, func() { p.addLog("script provider failed (%v), falling back", err) })
+		if !s.UseGemini || s.GeminiAPIKey == "" {
+			return planByLines(p)
+		}
+	}
+
 	body, _ := json.Marshal(map[string]interface{}{
 		"contents":         []map[string]interface{}{{"parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]string{"responseMimeType": "application/json"},
@@ -55,18 +66,27 @@ Aim for 4-10 scenes. Script:
 		len(gr.Candidates) == 0 || len(gr.Candidates[0].Content.Parts) == 0 {
 		return planByLines(p)
 	}
+	if !applyScenePlan(st, p, gr.Candidates[0].Content.Parts[0].Text, "Gemini") {
+		return planByLines(p)
+	}
+	return nil
+}
+
+// applyScenePlan parses the model's JSON answer and replaces the project's
+// scenes with it. Returns false when the answer is not usable.
+func applyScenePlan(st *Store, p *Project, text, via string) bool {
 	var plan struct {
 		Scenes []struct {
 			Text     string `json:"text"`
 			Keywords string `json:"keywords"`
 		} `json:"scenes"`
 	}
-	text := strings.TrimSpace(gr.Candidates[0].Content.Parts[0].Text)
+	text = strings.TrimSpace(text)
 	text = strings.TrimPrefix(text, "```json")
 	text = strings.TrimPrefix(text, "```")
 	text = strings.TrimSuffix(text, "```")
 	if json.Unmarshal([]byte(text), &plan) != nil || len(plan.Scenes) == 0 {
-		return planByLines(p)
+		return false
 	}
 	st.update(p, func() {
 		p.Scenes = nil
@@ -75,10 +95,12 @@ Aim for 4-10 scenes. Script:
 				p.Scenes = append(p.Scenes, &Scene{Text: sc.Text, Keywords: sc.Keywords})
 			}
 		}
-		p.use().GeminiCalls++
-		p.addLog("Gemini planned %d scenes", len(p.Scenes))
+		if via == "Gemini" {
+			p.use().GeminiCalls++
+		}
+		p.addLog("%s planned %d scenes", via, len(p.Scenes))
 	})
-	return nil
+	return len(p.Scenes) > 0
 }
 
 // planByLines is the no-Gemini fallback: one scene per non-empty line,
