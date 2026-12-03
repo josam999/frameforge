@@ -272,6 +272,62 @@ function renderProject(p) {
   });
 }
 
+$("#trends-btn").onclick = async () => {
+  const b = $("#trends-btn"), note = $("#trends-note"), list = $("#trends-list");
+  b.disabled = true; note.textContent = "بهات...";
+  list.innerHTML = "";
+  try {
+    const r = await api("/api/trends?geo=" + encodeURIComponent($("#trends-geo").value) +
+      "&cat=" + encodeURIComponent($("#trends-cat").value));
+    const items = r.topics || [];
+    if (!items.length) { note.textContent = "مفيش تريندات وصلت دلوقتي، جرب بلد تاني أو بعد شوية."; b.disabled = false; return; }
+    note.textContent = "الترتيب حسب حجم البحث. المواضيع الحساسة (حوادث، وفيات...) مخفية عن قصد.";
+    items.forEach((t) => {
+      const d = document.createElement("div");
+      d.className = "row";
+      d.style.justifyContent = "space-between";
+      d.style.padding = "10px 0";
+      d.style.borderTop = "1px solid var(--line)";
+      const info = document.createElement("div");
+      info.style.flex = "1 1 auto";
+      const ttl = document.createElement("div");
+      ttl.style.fontWeight = "700";
+      ttl.textContent = t.title || "";
+      info.appendChild(ttl);
+      const CAT_AR = { economy: "اقتصاد", investing: "استثمار", technology: "تكنولوجيا", art: "فن", entertainment: "ترفيه", sports: "رياضة", science: "علوم", health: "صحة", lifestyle: "لايف ستايل", general: "عام" };
+      const catAr = (t.categories || []).map((c) => CAT_AR[c] || c).join("، ");
+      const tags = [catAr, t.traffic_label || ""].filter(Boolean).join(" · ");
+      const meta = document.createElement("div");
+      meta.className = "muted";
+      meta.textContent = tags + (t.news_title ? " — " + t.news_title : "");
+      info.appendChild(meta);
+      d.appendChild(info);
+      const w = document.createElement("button");
+      w.className = "btn small secondary";
+      w.textContent = "اكتب سكريبت";
+      w.onclick = async () => {
+        w.disabled = true; w.textContent = "بيكتب...";
+        try {
+          const rr = await api("/api/script", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idea: t.title, seconds: parseInt($("#gen-seconds").value, 10), language: "ar" }),
+          });
+          $("#new-script").value = rr.script;
+          if (!$("#new-title").value.trim()) $("#new-title").value = t.title.slice(0, 40);
+          $("#gen-idea").value = t.title;
+          $("#gen-note").textContent = rr.ai ? "اتكتب بـ Gemini عن: " + t.title + " — راجعه وعدّل." : "مفيش مفتاح Gemini شغال فده هيكل بسيط عن: " + t.title + " — عدّله بنفسك.";
+          toast("السكريبت اتحط في الصندوق فوق");
+        } catch (e) { toast(e.message); }
+        w.disabled = false; w.textContent = "اكتب سكريبت";
+      };
+      d.appendChild(w);
+      list.appendChild(d);
+    });
+  } catch (e) { note.textContent = ""; toast(e.message); }
+  b.disabled = false;
+};
+
 $("#gen-btn").onclick = async () => {
   const b = $("#gen-btn");
   b.disabled = true; b.textContent = "بيكتب...";
