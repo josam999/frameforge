@@ -144,6 +144,7 @@
       <a class="btn small secondary hidden" id="srt-link" download><svg class="ic ic-sm"><use href="#i-captions"/></svg> SRT</a>
       <button class="btn small secondary" id="yt-pub-btn"><svg class="ic ic-sm"><use href="#i-upload"/></svg> YouTube</button>
       <button class="btn small secondary" id="tt-pub-btn"><svg class="ic ic-sm"><use href="#i-send"/></svg> تيك توك</button>
+      <button class="btn small secondary" id="ig-pub-btn"><svg class="ic ic-sm"><use href="#i-send"/></svg> إنستجرام</button>
     </div>
     <div class="spacer"></div>
     <div class="group">
@@ -270,6 +271,18 @@
         <input type="text" data-set="elevenlabs_voice_id"></div>
       <div class="field"><label>Gemini Model</label>
         <input type="text" data-set="gemini_model"></div>
+      <div class="field"><label>اسم صوت Microsoft المجاني (اختياري)</label>
+        <input type="text" data-set="edge_voice" placeholder="ar-EG-ShakirNeural"></div>
+      <div class="field"><label>مزود سكريبت OpenAI-compatible: Base URL</label>
+        <input type="text" data-set="openai_base_url" placeholder="https://api.openai.com/v1"></div>
+      <div class="field"><label>مزود سكريبت OpenAI-compatible: المفتاح</label>
+        <input type="password" data-set="openai_key"></div>
+      <div class="field"><label>مزود سكريبت OpenAI-compatible: الموديل</label>
+        <input type="text" data-set="openai_model" placeholder="gpt-4o-mini / deepseek-chat / llama3"></div>
+      <div class="field"><label>MiniMax API Key (فيديو بالذكاء الاصطناعي)</label>
+        <input type="password" data-set="minimax_key"></div>
+      <div class="field"><label>MiniMax Model</label>
+        <input type="text" data-set="minimax_model" placeholder="T2V-01"></div>
     </div>
   </div>
 
@@ -281,8 +294,14 @@
       <label class="switch"><input type="checkbox" data-set="use_pexels"><span class="slider"></span></label></div>
     <div class="switchrow"><div>Pixabay</div>
       <label class="switch"><input type="checkbox" data-set="use_pixabay"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>صوت Microsoft المجاني (Edge TTS)<div class="desc">صوت عربي مصري وإنجليزي من غير مفتاح ولا فلوس، وبيسجل توقيت كل كلمة عشان الكابشن يطلع متزامن مع الصوت بالظبط. بيشتغل تلقائي لو مفيش مفتاح ElevenLabs</div></div>
+      <label class="switch"><input type="checkbox" data-set="edge_tts"><span class="slider"></span></label></div>
     <div class="switchrow"><div>صوت بديل مجاني لو ElevenLabs مش موجود<div class="desc">Google TTS، جودة أقل</div></div>
       <label class="switch"><input type="checkbox" data-set="fallback_voice"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>مزود سكريبت OpenAI-compatible (مقفول)<div class="desc">بيشتغل مع OpenAI وDeepSeek وOpenRouter وGroq وOllama. لو مفتوح ومتملى تحت، بيكتب السكريبت ويقسم المشاهد بدل Gemini، ولو فشل بيرجع لـ Gemini لوحده</div><div class="muted">⚠️ نصيحة: أغلب الخدمات دي مدفوعة. شغّله بس لو عندك مفتاح، أو مع Ollama على نفس الجهاز (مجاني بس بطيء على موبايل ضعيف).</div></div>
+      <label class="switch"><input type="checkbox" data-set="openai_compat"><span class="slider"></span></label></div>
+    <div class="switchrow"><div>فيديو بالذكاء الاصطناعي للمشاهد (مقفول)<div class="desc">MiniMax بيعمل كليب لكل مشهد من الكلمات المفتاحية بدل فيديوهات المخزون. لو فشل بيرجع للمخزون لوحده</div><div class="muted">⚠️ نصيحة: خدمة مدفوعة وكل مشهد بياخد دقايق يتعمل. جرّبها على فيديو قصير الأول، ومتحسبش عليها لو مستعجل.</div></div>
+      <label class="switch"><input type="checkbox" data-set="ai_footage"><span class="slider"></span></label></div>
     <div class="switchrow"><div>الكاش<div class="desc">مش هيدفع ولا يستنى على نفس المشهد مرتين</div></div>
       <label class="switch"><input type="checkbox" data-set="cache_enabled"><span class="slider"></span></label></div>
   </div>
@@ -350,6 +369,8 @@
       <div class="field"><label>YouTube Client Secret</label><input type="password" data-set="youtube_client_secret"></div>
       <div class="field"><label>TikTok Client Key</label><input type="text" data-set="tiktok_client_key"></div>
       <div class="field"><label>TikTok Client Secret</label><input type="password" data-set="tiktok_client_secret"></div>
+      <div class="field"><label>Instagram Access Token (طويل الأمد)</label><input type="password" data-set="instagram_token"></div>
+      <div class="field"><label>Instagram Account ID</label><input type="text" data-set="instagram_user_id"></div>
     </div>
     <div class="muted" id="publish-info" style="margin-bottom:10px"></div>
     <div class="row">
@@ -357,6 +378,7 @@
       <a class="btn small secondary" href="/api/publish/tiktok/auth" id="tt-connect">ربط TikTok</a>
     </div>
     <p class="muted" style="margin-top:10px">احفظ الإعدادات الأول قبل ما تضغط ربط. تيك توك بيستقبل الفيديو كمسودة في تطبيقه.</p>
+    <p class="muted">إنستجرام: محتاج حساب Business أو Creator مربوط بصفحة فيسبوك، وتعمل Access Token طويل الأمد من Meta for Developers وتاخد الـ Account ID من نفس المكان. مفيش زرار ربط: بتحط القيمتين وبيشتغل. بينشر كريل على طول.</p>
   </div>
 
   <button class="btn" id="save-settings"><svg class="ic ic-sm"><use href="#i-check"/></svg> حفظ الإعدادات</button>
