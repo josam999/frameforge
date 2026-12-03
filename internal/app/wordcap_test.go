@@ -76,3 +76,31 @@ func TestArabicKaraokeIsPerWord(t *testing.T) {
 		t.Fatalf("estimated Arabic karaoke must not use the sweep:\n%s", out)
 	}
 }
+
+// Displayed captions drop surrounding punctuation (dots, Arabic ، ؛ ؟) in
+// every style. Timing keeps the original words untouched.
+func TestCaptionsStripPunctuation(t *testing.T) {
+	dir := t.TempDir()
+	sc := &Scene{Text: "ابدأ النهاردة، مش بكرة."}
+	out := buildASSDir(dir, []*Scene{sc}, []float64{0}, []float64{3}, capOpts{W: 720, H: 1280, Style: capKaraoke, Font: "x"})
+	for _, bad := range []string{"بكرة.", "النهاردة،"} {
+		if strings.Contains(out, bad) {
+			t.Fatalf("punctuation left in Arabic per-word captions (%q):\n%s", bad, out)
+		}
+	}
+	if !strings.Contains(out, "بكرة") || !strings.Contains(out, "النهاردة") {
+		t.Fatalf("words missing after stripping:\n%s", out)
+	}
+
+	// English sweep strips too
+	out = buildASSDir(dir, []*Scene{{Text: "step by step."}}, []float64{0}, []float64{3}, capOpts{W: 720, H: 1280, Style: capKaraoke, Font: "x"})
+	if strings.Contains(out, "step.") {
+		t.Fatalf("punctuation left in English sweep:\n%s", out)
+	}
+
+	// box style strips mid-line punctuation, not just the line ends
+	out = buildASSDir(dir, []*Scene{sc}, []float64{0}, []float64{3}, capOpts{W: 720, H: 1280, Style: capBox, Font: "x"})
+	if strings.Contains(out, "النهاردة،") || strings.Contains(out, "بكرة.") {
+		t.Fatalf("punctuation left in box style:\n%s", out)
+	}
+}
