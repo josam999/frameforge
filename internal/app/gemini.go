@@ -10,6 +10,11 @@ import (
 	"strings"
 )
 
+// maxScenes caps one project. Above it a single render would monopolize the
+// one-worker queue for hours and fill the disk with clips; the user splits
+// the script instead.
+const maxScenes = 500
+
 // planScenes is the brain: Gemini reads the script and returns scenes with
 // English stock-footage keywords. Without a key or with Gemini off, each
 // non-empty line becomes a scene with keywords extracted locally.
@@ -115,6 +120,12 @@ func applyScenePlan(st *Store, p *Project, text, via string) bool {
 	if len(scenes) == 0 {
 		return false
 	}
+	if len(scenes) > maxScenes {
+		st.update(p, func() {
+			p.addLog("%s planned %d scenes, over the %d limit: falling back to one scene per line", via, len(scenes), maxScenes)
+		})
+		return false
+	}
 	if err := validateScriptIntegrity(p.Script, scenes); err != nil {
 		st.update(p, func() {
 			p.addLog("%s changed the script (%v): falling back to one scene per line to keep narration in sync", via, err)
@@ -154,6 +165,9 @@ func planByLines(p *Project, director bool) error {
 	}
 	if len(scenes) == 0 {
 		return fmt.Errorf("no scenes found in the script")
+	}
+	if len(scenes) > maxScenes {
+		return fmt.Errorf("the script makes %d scenes, the limit is %d: split it into shorter scripts", len(scenes), maxScenes)
 	}
 	if director {
 		applyDirectorRules(scenes)

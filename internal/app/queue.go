@@ -2,10 +2,15 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
 const queueSize = 1000
+
+// maxBatchItems caps one batch so a huge paste cannot fill the queue or the
+// disk in one request.
+const maxBatchItems = 200
 
 // startQueue runs queued projects one at a time, in the order they were added.
 func (st *Store) startQueue() {
@@ -49,6 +54,12 @@ type batchItem struct {
 
 // enqueueBatch creates one project per non-empty script and queues them all.
 func (st *Store) enqueueBatch(items []batchItem) ([]string, error) {
+	if len(items) > maxBatchItems {
+		return nil, fmt.Errorf("too many scripts in one batch: %d, the limit is %d", len(items), maxBatchItems)
+	}
+	if room := queueSize - len(st.queue); len(items) > room {
+		return nil, fmt.Errorf("the queue has room for %d more projects, this batch has %d: split it or wait", room, len(items))
+	}
 	var ids []string
 	for i, it := range items {
 		script := strings.TrimSpace(it.Script)
