@@ -83,7 +83,7 @@ func NewServer(st *Store) http.Handler {
 	})
 	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var s Settings
-		if err := json.NewDecoder(r.Body).Decode(&s); err != nil {
+		if err := decode(r, &s); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
@@ -189,14 +189,12 @@ func NewServer(st *Store) http.Handler {
 			http.Error(w, "not found", 404)
 			return
 		}
-		if isWorking(p.Status) {
-			st.mu.Unlock()
-			http.Error(w, "already running", 409)
+		st.mu.Unlock()
+		if err := st.enqueue(p); err != nil {
+			http.Error(w, err.Error(), 409)
 			return
 		}
-		st.mu.Unlock()
-		go st.runPipeline(p)
-		writeJSON(w, map[string]string{"status": "started"})
+		writeJSON(w, map[string]string{"status": "queued"})
 	})
 
 	mux.HandleFunc("POST /api/projects/{id}/scenes/{i}/keywords", func(w http.ResponseWriter, r *http.Request) {
