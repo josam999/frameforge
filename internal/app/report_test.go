@@ -84,6 +84,7 @@ func TestUsageHooks(t *testing.T) {
 	// no voice provider: silence, nothing counted
 	st.mu.Lock()
 	st.Settings.FallbackVoice = false
+	st.Settings.EdgeTTS = false
 	st.mu.Unlock()
 	st.narrateScene(p, p.Scenes[0], 0)
 	st.mu.Lock()

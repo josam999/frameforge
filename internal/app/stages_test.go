@@ -63,6 +63,7 @@ func stagedProject(t *testing.T, st *Store, n int) *Project {
 	}
 	st.mu.Lock()
 	st.Settings.FallbackVoice = false // no voice provider: timed silence, fully offline
+	st.Settings.EdgeTTS = false
 	st.Settings.PerformanceProfile = "phone"
 	st.Settings.CaptionsEnabled = false
 	st.Settings.SfxEnabled = false

@@ -257,6 +257,18 @@ func (st *Store) generateScriptWarn(req scriptRequest) (string, bool, string, er
 	st.mu.Lock()
 	s := st.Settings
 	st.mu.Unlock()
+	if openAIConfigured(s) {
+		out, err := openAIText(s, scriptPrompt(req, article))
+		if err == nil {
+			if text := cleanScript(out); text != "" {
+				return text, true, "", nil
+			}
+			warn = "script provider returned an empty script"
+		} else {
+			warn = err.Error()
+		}
+		// fall through to Gemini, then to the plain script
+	}
 	if s.UseGemini && s.GeminiAPIKey != "" {
 		out, err := geminiText(s, scriptPrompt(req, article))
 		if err == nil {
