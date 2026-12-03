@@ -13,16 +13,18 @@ import (
 // Scene is one beat of the video: its line of script, the stock-footage
 // search keywords, and the media the pipeline found or made for it.
 type Scene struct {
-	ID        string  `json:"id,omitempty"` // stable id, names the media file
-	Text      string  `json:"text"`
-	Keywords  string  `json:"keywords"`
-	Media     string  `json:"media"` // file name inside the project dir
-	MediaKind string  `json:"media_kind"`
-	Source    string  `json:"source,omitempty"` // stock link the media came from, used to avoid repeats
-	Duration  float64 `json:"duration"`
-	Length    float64 `json:"length,omitempty"`   // min seconds on screen, 0 = auto
-	VoiceID   string  `json:"voice_id,omitempty"` // per-scene ElevenLabs voice, empty = default
-	Mood      string  `json:"mood,omitempty"`     // calm upbeat dramatic sad mysterious, empty = guessed
+	ID        string   `json:"id,omitempty"` // stable id, names the media file
+	Text      string   `json:"text"`
+	Keywords  string   `json:"keywords"`
+	Media     string   `json:"media"` // file name inside the project dir
+	MediaKind string   `json:"media_kind"`
+	Source    string   `json:"source,omitempty"` // stock link the media came from, used to avoid repeats
+	Duration  float64  `json:"duration"`
+	Length    float64  `json:"length,omitempty"`    // min seconds on screen, 0 = auto
+	VoiceID   string   `json:"voice_id,omitempty"`  // per-scene ElevenLabs voice, empty = default
+	Mood      string   `json:"mood,omitempty"`      // calm upbeat dramatic sad mysterious, empty = guessed
+	Extra     []string `json:"extra,omitempty"`     // extra stock shots for a long scene (file names in the project dir)
+	ExtraSrc  []string `json:"extra_src,omitempty"` // where the extra shots came from, to avoid repeats
 
 	narration string // narration file name, set during the voice stage
 }
@@ -47,6 +49,8 @@ type Project struct {
 	Lang      string                `json:"lang,omitempty"`       // output language code, empty = as written
 	Usage     *Usage                `json:"usage,omitempty"`      // per-video service usage for the report
 	Progress  map[string]*StageProg `json:"progress,omitempty"`   // per-stage progress of the last run
+	Meta      *Meta                 `json:"meta,omitempty"`       // title, description, hashtags and thumbnail
+	Variant   bool                  `json:"variant,omitempty"`    // a 16:9 or 1:1 copy: never makes further copies
 	Warning   string                `json:"warning,omitempty"`    // finished, but something needs a look (e.g. silent scenes)
 
 	voiceFailed int // scenes of the current run that fell back to silence
@@ -78,6 +82,7 @@ type Store struct {
 	Settings Settings
 	Projects map[string]*Project
 	queue    chan *Project
+	bulk     bulkState
 	hw       hwState // hardware-encoder test result
 }
 

@@ -117,6 +117,8 @@ func (st *Store) runPipeline(p *Project) {
 		p.Output = out
 		p.addLog("done: %s", out)
 	})
+	total, _ := ffx.ProbeDuration(filepath.Join(p.dir, out))
+	st.afterDone(p, filepath.Join(p.dir, out), total)
 }
 
 // makeWhoosh synthesizes the transition whoosh with ffmpeg.
@@ -173,9 +175,31 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	if fontSize <= 0 {
 		fontSize = int(float64(h) * 0.045)
 	}
+	// Optional looks: more than one stock shot per scene, slow zoom/pan on stills.
+	var shots []string
+	k := 1
+	if s.MultiShot && sc.MediaKind == "video" {
+		for _, e := range sc.Extra {
+			if f := filepath.Join(p.dir, filepath.Base(e)); fileExists(f) {
+				shots = append(shots, f)
+			}
+		}
+		k = int(dur / 2.5)
+		if k > len(shots)+1 {
+			k = len(shots) + 1
+		}
+		if k < 1 {
+			k = 1
+		}
+	}
+	kb := s.KenBurns && sc.MediaKind == "image"
+
 	keyFor := func(e encoder) string {
-		parts := []interface{}{"clip2", fileSig(media), sc.MediaKind, fmt.Sprintf("%.3f", dur),
+		parts := []interface{}{"clip3", fileSig(media), sc.MediaKind, k, kb, i % 2, fmt.Sprintf("%.3f", dur),
 			w, h, pf.fps, pf.crf, pf.preset, e.name, captions}
+		for j := 0; j < k-1; j++ {
+			parts = append(parts, fileSig(shots[j]))
+		}
 		if captions { // drawtext captions are part of the picture
 			parts = append(parts, sc.Text, fontSize, s.CaptionFont)
 		}
@@ -187,8 +211,9 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	os.Remove(keyPath(out)) // the file is about to change
 
 	build := func(e encoder) ([]string, string, error) {
-		vf := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,"+
+		norm := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,"+
 			"crop=%d:%d,fps=%d,setsar=1,format=yuv420p", w, h, w, h, pf.fps)
+		post := ""
 		if captions {
 			capFile := filepath.Join(p.dir, fmt.Sprintf("cap_%03d.txt", i))
 			widthChars := 34
@@ -198,18 +223,64 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 			if err := os.WriteFile(capFile, []byte(wrapText(sc.Text, widthChars)), 0o644); err != nil {
 				return nil, "", err
 			}
-			vf += fmt.Sprintf(",drawtext=textfile=%s:fontsize=%d:fontcolor=white:"+
+			post += fmt.Sprintf("drawtext=textfile=%s:fontsize=%d:fontcolor=white:"+
 				"borderw=2:bordercolor=black:x=(w-text_w)/2:y=h-text_h-%d",
 				capFile, fontSize, int(float64(h)*0.08))
 		}
+		tmp := strings.TrimSuffix(out, ".mp4") + ".tmp.mp4"
+		args := append([]string{"-y"}, e.pre...)
+		if k > 1 {
+			// several shots: each input is trimmed to its share, then joined with hard cuts
+			seg := dur / float64(k)
+			var fc []string
+			var labels strings.Builder
+			for j := 0; j < k; j++ {
+				f := media
+				if j > 0 {
+					f = shots[j-1]
+				}
+				ss := 0.0
+				if md, err := ffx.ProbeDuration(f); err == nil && md > seg {
+					ss = (md - seg) / 2
+				}
+				args = append(args, "-ss", fmt.Sprintf("%.3f", ss), "-t", fmt.Sprintf("%.3f", seg), "-i", f)
+				fc = append(fc, fmt.Sprintf("[%d:v]%s,tpad=stop_mode=clone:stop_duration=%.3f,trim=duration=%.3f,setpts=PTS-STARTPTS[s%d]",
+					j, norm, seg, seg, j))
+				labels.WriteString(fmt.Sprintf("[s%d]", j))
+			}
+			chain := ""
+			if post != "" {
+				chain += post
+			}
+			if e.tail != "" {
+				if chain != "" {
+					chain += ","
+				}
+				chain += e.tail
+			}
+			if chain == "" {
+				chain = "null"
+			}
+			fc = append(fc, fmt.Sprintf("%sconcat=n=%d:v=1:a=0[cat]", labels.String(), k), "[cat]"+chain+"[vout]")
+			args = append(args, "-filter_complex", strings.Join(fc, ";"), "-map", "[vout]", "-an")
+			args = append(args, e.args(pf)...)
+			args = append(args, tmp)
+			return args, tmp, nil
+		}
+		vf := norm
 		if sc.MediaKind == "video" {
 			// short clips freeze on the last frame instead of ending early
 			vf += fmt.Sprintf(",tpad=stop_mode=clone:stop_duration=%.3f", dur)
 		}
+		if kb {
+			vf = kenBurnsFilter(w, h, pf.fps, dur, i)
+		}
+		if post != "" {
+			vf += "," + post
+		}
 		if e.tail != "" {
 			vf += "," + e.tail
 		}
-		args := append([]string{"-y"}, e.pre...)
 		if sc.MediaKind == "video" {
 			// trim the middle segment, long clips never play in full
 			ss := 0.0
@@ -217,10 +288,11 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 				ss = (md - dur) / 2
 			}
 			args = append(args, "-ss", fmt.Sprintf("%.3f", ss), "-i", media, "-t", fmt.Sprintf("%.3f", dur))
+		} else if kb {
+			args = append(args, "-i", media, "-t", fmt.Sprintf("%.3f", dur)) // zoompan makes the frames from one picture
 		} else {
 			args = append(args, "-loop", "1", "-i", media, "-t", fmt.Sprintf("%.3f", dur))
 		}
-		tmp := strings.TrimSuffix(out, ".mp4") + ".tmp.mp4"
 		args = append(args, "-vf", vf, "-an")
 		args = append(args, e.args(pf)...)
 		args = append(args, tmp)
@@ -522,7 +594,11 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 	fc = append(fc, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0[mix]",
 		strings.Join(mix, ""), len(mix)))
 	// 44.1 kHz stereo AAC everywhere, so intro/outro segments join by stream copy
+	loudIdx := len(fc)
 	fc = append(fc, "[mix]loudnorm,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[aout]")
+	// loudnorm turns a fully silent mix (voice failed on every scene) into NaN
+	// frames the aac encoder rejects; the retry below drops it for that case
+	plainAout := "[mix]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[aout]"
 
 	outName := "output.mp4"
 	outPath := filepath.Join(p.dir, outName)
@@ -531,10 +607,10 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		mainPath = filepath.Join(p.dir, "main.mp4")
 	}
 	tmpMain := mainPath + ".tmp.mp4"
-	finish := func(e encoder) []string {
+	finish := func(e encoder, chain []string) []string {
 		a := append([]string{"-y"}, e.pre...)
 		a = append(a, inArgs...)
-		f := append([]string{}, fc...)
+		f := append([]string{}, chain...)
 		vm := vmap
 		if e.tail != "" {
 			in := vm
@@ -550,7 +626,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			"-t", fmt.Sprintf("%.3f", total), tmpMain)
 	}
 	keyFor := func(e encoder) string {
-		parts := []interface{}{"main2", strings.Join(finish(e), "\x01"), assScript}
+		parts := []interface{}{"main2", strings.Join(finish(e, fc), "\x01"), assScript}
 		for _, f := range inputs {
 			parts = append(parts, fileSig(f))
 		}
@@ -565,21 +641,30 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		st.stageStep(p, "mix", true)
 	} else {
 		os.Remove(keyPath(mainPath))
-		run := func(e encoder) error {
+		run := func(e encoder, chain []string) error {
 			last := -1
 			return ffx.RunProgress(func(sec float64) {
 				if pct := int(sec / total * 100); pct != last && total > 0 {
 					last = pct
 					st.stagePct(p, "mix", pct)
 				}
-			}, finish(e)...)
+			}, finish(e, chain)...)
 		}
-		err := run(enc)
+		err := run(enc, fc)
 		if err != nil && enc.hw {
 			st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
 			st.hwFailed()
 			enc = softEncoder()
-			err = run(enc)
+			err = run(enc, fc)
+		}
+		if err != nil {
+			// a silent mix makes loudnorm emit NaN frames; mix again without it
+			fcPlain := append([]string(nil), fc...)
+			fcPlain[loudIdx] = plainAout
+			if rerr := run(enc, fcPlain); rerr == nil {
+				st.update(p, func() { p.addLog("audio normalizer failed on silent audio, mixed without it") })
+				err = nil
+			}
 		}
 		if err != nil {
 			os.Remove(tmpMain)
@@ -642,4 +727,29 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
 	}
 	return outName, nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// kenBurnsFilter turns one still picture into a slow zoom-in (even scenes) or
+// a slow sideways drift (odd scenes). The picture is scaled up once, so the
+// per-frame work is only a crop and a small scale.
+func kenBurnsFilter(w, h, fps int, dur float64, idx int) string {
+	n := int(dur*float64(fps)) + 1
+	pre := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", w*2, h*2, w*2, h*2)
+	var zp string
+	switch idx % 4 {
+	case 0: // zoom in
+		zp = fmt.Sprintf("zoompan=z='1+0.12*on/%d':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=%d:s=%dx%d:fps=%d", n, n, w, h, fps)
+	case 1: // drift left to right
+		zp = fmt.Sprintf("zoompan=z=1.14:x='(iw-iw/zoom)*on/%d':y='(ih-ih/zoom)/2':d=%d:s=%dx%d:fps=%d", n, n, w, h, fps)
+	case 2: // zoom out
+		zp = fmt.Sprintf("zoompan=z='1.12-0.12*on/%d':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=%d:s=%dx%d:fps=%d", n, n, w, h, fps)
+	default: // drift right to left
+		zp = fmt.Sprintf("zoompan=z=1.14:x='(iw-iw/zoom)*(1-on/%d)':y='(ih-ih/zoom)/2':d=%d:s=%dx%d:fps=%d", n, n, w, h, fps)
+	}
+	return pre + "," + zp + ",setsar=1,format=yuv420p"
 }

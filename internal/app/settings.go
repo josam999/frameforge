@@ -65,6 +65,11 @@ type Settings struct {
 	WatchEnabled bool   `json:"watch_enabled"` // pick up files dropped in WatchDir
 
 	PerformanceProfile string `json:"performance_profile"` // auto | low | high
+	MultiShot          bool   `json:"multi_shot"`          // several stock shots in a long scene
+	KenBurns           bool   `json:"ken_burns"`           // slow zoom/pan on still pictures and cards
+	MetaPack           bool   `json:"meta_pack"`           // title, description, hashtags and thumbnail per video
+	BulkTopics         bool   `json:"bulk_topics"`         // topics list to finished videos (off by default)
+	MultiFormat        bool   `json:"multi_format"`        // also render 16:9 and 1:1 copies (off by default)
 	HWEncode           bool   `json:"hw_encode"`           // try a hardware H.264 encoder, fall back to software
 }
 
@@ -97,6 +102,9 @@ func defaultSettings() Settings {
 		CaptionAnimation:    "auto",
 		CaptionBold:         true,
 		PerformanceProfile:  "auto",
+		MultiShot:           true,
+		KenBurns:            true,
+		MetaPack:            true,
 	}
 }
 
