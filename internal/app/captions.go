@@ -227,23 +227,99 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 		if len(words) == 0 {
 			continue
 		}
+		// Displayed words drop surrounding punctuation (dots, Arabic
+		// ، ؛ ؟ ...). Timing keeps the original words untouched; a word
+		// that is only punctuation keeps its text so it never blanks.
+		dw := make([]string, len(words))
+		for k, w := range words {
+			dw[k] = strings.TrimFunc(w, unicode.IsPunct)
+			if dw[k] == "" {
+				dw[k] = w
+			}
+		}
 		t0, t1 := speechSpan(sc, starts[i], durs[i])
 		wd, ok := realWordDurations(pdir, sc, len(words))
 		if !ok {
 			wd = wordDurations(words, t1-t0)
 		}
+
+		// Smart director: a scene can override how its captions behave.
+		// punch = very short chunks, forced pop; pop = short chunks, forced
+		// pop; clean = fuller phrases without the word sweep; minimal = the
+		// whole sentence, quiet fade; off = no captions for this scene.
+		mode := sc.CaptionMode
+		if !directorCapModes[mode] {
+			mode = ""
+		}
+		if mode == "off" {
+			continue
+		}
+		scPer, scTag, sweep := perPage, tag, true
+		switch mode {
+		case "punch":
+			scPer = 2
+			scTag = fmt.Sprintf("{\\an%d\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)}", an)
+		case "pop":
+			if scPer > 3 {
+				scPer = 3
+			}
+			scTag = fmt.Sprintf("{\\an%d\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)}", an)
+		case "clean":
+			scPer, sweep = 8, false
+		case "minimal":
+			scPer, sweep = 1<<30, false
+			scTag = fmt.Sprintf("{\\an%d\\fad(220,160)}", an)
+		}
+		// Emphasis phrases from the director get the highlight colour.
+		normWord := func(s string) string { return strings.ToLower(strings.TrimFunc(s, unicode.IsPunct)) }
+		emph := map[string]bool{}
+		for _, e := range sc.Emphasis {
+			for _, w := range strings.Fields(e) {
+				if n := normWord(w); n != "" {
+					emph[n] = true
+				}
+			}
+		}
+		mark := func(w string) string {
+			if emph[normWord(w)] {
+				return "{\\1c" + hl + "}" + fix(w) + "{\\1c" + base + "}"
+			}
+			return fix(w)
+		}
 		switch o.Style {
 		case capBox:
-			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), tag, fix(strings.Join(words, " ")))
+			mw := make([]string, len(dw))
+			for k := range dw {
+				mw[k] = mark(dw[k])
+			}
+			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), scTag, strings.Join(mw, " "))
 		case capWord:
 			t := t0
-			for k, w := range words {
+			for k := range words {
 				end := t + wd[k]
 				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-					assTime(t), assTime(end), tag, fix(w))
+					assTime(t), assTime(end), scTag, mark(dw[k]))
 				t = end
 			}
 		default: // karaoke
+			if !sweep {
+				// clean / minimal: phrase-level cards timed to the real word
+				// spans. No \k sweep, so they are safe for Arabic too.
+				t := t0
+				k := 0
+				for _, pg := range pages(words, scPer) {
+					start := t
+					var line []string
+					for range pg {
+						line = append(line, mark(dw[k]))
+						t += wd[k]
+						k++
+					}
+					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
+						assTime(start), assTime(t), scTag, strings.Join(line, " "))
+				}
+				continue
+			}
 			if arabicRe.MatchString(sc.Text) {
 				// libass always sweeps \k karaoke left-to-right in pixel
 				// space, which is backwards for Arabic, and bidi reorders
@@ -251,29 +327,29 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 				// build). One exactly-timed word on screen at a time is
 				// always correct.
 				t := t0
-				for k, w := range words {
+				for k := range words {
 					end := t + wd[k]
 					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-						assTime(t), assTime(end), tag, fix(w))
+						assTime(t), assTime(end), scTag, mark(dw[k]))
 					t = end
 				}
 				continue
 			}
 			t := t0
 			k := 0
-			for _, pg := range pages(words, perPage) {
+			for _, pg := range pages(words, scPer) {
 				start := t
 				var line strings.Builder
-				for _, w := range pg {
+				for range pg {
 					cs := int(wd[k]*100 + 0.5)
 					if cs < 1 {
 						cs = 1
 					}
-					fmt.Fprintf(&line, "{\\k%d}%s ", cs, fix(w))
+					fmt.Fprintf(&line, "{\\k%d}%s ", cs, mark(dw[k]))
 					t += wd[k]
 					k++
 				}
-				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s\n", assTime(start), assTime(t), tag+strings.TrimSpace(line.String()))
+				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s\n", assTime(start), assTime(t), scTag+strings.TrimSpace(line.String()))
 			}
 		}
 	}
