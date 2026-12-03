@@ -17,11 +17,11 @@ type Settings struct {
 	OpenAIBaseURL     string `json:"openai_base_url"` // e.g. https://api.openai.com/v1
 	OpenAIKey         string `json:"openai_key"`
 	OpenAIModel       string `json:"openai_model"`
-	AIFootage         bool   `json:"ai_footage"`   // AI-generated clips (MiniMax), paid and slow: off by default
+	AIFootage         bool   `json:"ai_footage"` // AI-generated clips (MiniMax), paid and slow: off by default
 	MiniMaxKey        string `json:"minimax_key"`
 	MiniMaxModel      string `json:"minimax_model"`
-	InstagramToken    string `json:"instagram_token"`    // long-lived Graph API token
-	InstagramUserID   string `json:"instagram_user_id"`  // Instagram professional account id
+	InstagramToken    string `json:"instagram_token"`   // long-lived Graph API token
+	InstagramUserID   string `json:"instagram_user_id"` // Instagram professional account id
 	GeminiModel       string `json:"gemini_model"`
 	PexelsAPIKey      string `json:"pexels_api_key"`
 	PixabayAPIKey     string `json:"pixabay_api_key"`
@@ -36,13 +36,14 @@ type Settings struct {
 	TikTokClientSecret  string `json:"tiktok_client_secret"`
 	TikTokRefreshToken  string `json:"tiktok_refresh_token"`
 
-	UseGemini     bool `json:"use_gemini"`
-	UsePexels     bool `json:"use_pexels"`
-	UsePixabay    bool `json:"use_pixabay"`
-	EdgeTTS       bool `json:"edge_tts"`       // free Microsoft voice (on by default)
-	EdgeVoice     string `json:"edge_voice"`     // "" = auto: Egyptian Arabic / English
-	FallbackVoice bool `json:"fallback_voice"`
-	CacheEnabled  bool `json:"cache_enabled"`
+	UseGemini     bool   `json:"use_gemini"`
+	UseDirector   bool   `json:"use_director"` // smart director: per-scene roles, pacing and caption behaviour (on by default)
+	UsePexels     bool   `json:"use_pexels"`
+	UsePixabay    bool   `json:"use_pixabay"`
+	EdgeTTS       bool   `json:"edge_tts"`   // free Microsoft voice (on by default)
+	EdgeVoice     string `json:"edge_voice"` // "" = auto: Egyptian Arabic / English
+	FallbackVoice bool   `json:"fallback_voice"`
+	CacheEnabled  bool   `json:"cache_enabled"`
 
 	Transition         string  `json:"transition"`
 	TransitionDuration float64 `json:"transition_duration"`
@@ -89,6 +90,7 @@ func defaultSettings() Settings {
 		GeminiModel:         defaultGeminiModel,
 		ElevenLabsVoiceID:   defaultElevenVoice,
 		UseGemini:           true,
+		UseDirector:         true,
 		UsePexels:           true,
 		UsePixabay:          true,
 		EdgeTTS:             true,

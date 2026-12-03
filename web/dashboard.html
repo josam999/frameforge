@@ -109,6 +109,38 @@
   </div>
 
   <div class="panel">
+    <h2 style="margin-bottom:4px"><svg class="ic ic-sm"><use href="#i-globe"/></svg> التريندات دلوقتي</h2>
+    <p class="muted" style="margin-bottom:14px">أكتر المواضيع بحثاً على Google النهارده، من غير مفتاح. اختار بلد، هات التريندات، واضغط "اكتب سكريبت" على اللي يعجبك.</p>
+    <div class="row">
+      <select id="trends-geo" class="small-select">
+        <option value="EG" selected>مصر</option>
+        <option value="SA">السعودية</option>
+        <option value="AE">الإمارات</option>
+        <option value="US">أمريكا</option>
+        <option value="GB">بريطانيا</option>
+        <option value="FR">فرنسا</option>
+        <option value="DE">ألمانيا</option>
+        <option value="IN">الهند</option>
+      </select>
+      <select id="trends-cat" class="small-select">
+        <option value="all" selected>كل الأقسام</option>
+        <option value="technology">تكنولوجيا</option>
+        <option value="economy">اقتصاد</option>
+        <option value="investing">استثمار</option>
+        <option value="sports">رياضة</option>
+        <option value="entertainment">ترفيه</option>
+        <option value="science">علوم</option>
+        <option value="health">صحة</option>
+        <option value="art">فن</option>
+        <option value="lifestyle">لايف ستايل</option>
+      </select>
+      <button class="btn small secondary" id="trends-btn"><svg class="ic ic-sm"><use href="#i-refresh"/></svg> هات التريندات</button>
+    </div>
+    <div id="trends-note" class="muted" style="margin-top:8px"></div>
+    <div id="trends-list"></div>
+  </div>
+
+  <div class="panel">
     <h2 style="margin-bottom:4px">دفعة سكريبتات</h2>
     <p class="muted" style="margin-bottom:14px">كل سكريبت يتفصل عن اللي بعده بسطر فيه --- بس. بيتحطوا في الطابور ويتشغلوا واحد ورا التاني.</p>
     <div class="field">
@@ -258,6 +290,7 @@
   <div class="settings-group">
     <h2><svg class="ic ic-sm"><use href="#i-key"/></svg> مفاتيح الـ APIs</h2>
     <p class="muted">ضيف المفاتيح اللي عندك، وأي خدمة من غير مفتاح هتشتغل بالبديل المجاني.</p>
+    <p class="muted">عندك أكتر من مفتاح لنفس الخدمة؟ اكتبهم ورا بعض بفاصلة (أو كل واحد في سطر)، وأول ما مفتاح تخلص كوتته أو يترفض، اللي بعده يشتغل لوحده.</p>
     <div class="grid2">
       <div class="field"><label>Gemini API Key (تقسيم السكريبت لمشاهد)</label>
         <input type="password" data-set="gemini_api_key" placeholder="AIza..."></div>
@@ -290,6 +323,8 @@
     <h2><svg class="ic ic-sm"><use href="#i-bolt"/></svg> المصادر</h2>
     <div class="switchrow"><div>Gemini يقسم السكريبت<div class="desc">لو مقفول، كل سطر يبقى مشهد</div></div>
       <label class="switch"><input type="checkbox" data-set="use_gemini"><span class="slider"></span></label></div>
+    <div class="switchrow"><div><strong>المخرج الذكي</strong><div class="desc">Gemini يحدد لكل مشهد دوره (مقدمة، مشكلة، نتيجة...) وإيقاعه: اللقطات بتقصر في الحماس وبتطول في الهدوء، وشكل الكابشن بيتغير من مشهد لمشهد. ولو المخ لخبط في كلمات السكريبت، الريندر بيرجع لتقسيم الأسطر بدل ما الصوت يختلف عن النص. (شغال)</div><div class="muted">نصيحة: مش بيضيف رندر زيادة (نفس مكالمة Gemini)، بس شكل الكابشن هيتنوع — لو عايز شكل واحد ثابت، اقفله.</div></div>
+      <label class="switch"><input type="checkbox" data-set="use_director"><span class="slider"></span></label></div>
     <div class="switchrow"><div>Pexels</div>
       <label class="switch"><input type="checkbox" data-set="use_pexels"><span class="slider"></span></label></div>
     <div class="switchrow"><div>Pixabay</div>

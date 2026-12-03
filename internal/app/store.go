@@ -13,18 +13,24 @@ import (
 // Scene is one beat of the video: its line of script, the stock-footage
 // search keywords, and the media the pipeline found or made for it.
 type Scene struct {
-	ID        string   `json:"id,omitempty"` // stable id, names the media file
-	Text      string   `json:"text"`
-	Keywords  string   `json:"keywords"`
-	Media     string   `json:"media"` // file name inside the project dir
-	MediaKind string   `json:"media_kind"`
-	Source    string   `json:"source,omitempty"` // stock link the media came from, used to avoid repeats
-	Duration  float64  `json:"duration"`
-	Length    float64  `json:"length,omitempty"`    // min seconds on screen, 0 = auto
-	VoiceID   string   `json:"voice_id,omitempty"`  // per-scene ElevenLabs voice, empty = default
-	Mood      string   `json:"mood,omitempty"`      // calm upbeat dramatic sad mysterious, empty = guessed
-	Extra     []string `json:"extra,omitempty"`     // extra stock shots for a long scene (file names in the project dir)
-	ExtraSrc  []string `json:"extra_src,omitempty"` // where the extra shots came from, to avoid repeats
+	ID          string   `json:"id,omitempty"` // stable id, names the media file
+	Text        string   `json:"text"`
+	Keywords    string   `json:"keywords"`
+	Media       string   `json:"media"` // file name inside the project dir
+	MediaKind   string   `json:"media_kind"`
+	Source      string   `json:"source,omitempty"` // stock link the media came from, used to avoid repeats
+	Duration    float64  `json:"duration"`
+	Length      float64  `json:"length,omitempty"`       // min seconds on screen, 0 = auto
+	VoiceID     string   `json:"voice_id,omitempty"`     // per-scene ElevenLabs voice, empty = default
+	Mood        string   `json:"mood,omitempty"`         // calm upbeat dramatic sad mysterious, empty = guessed
+	Role        string   `json:"role,omitempty"`         // smart director: hook, problem, explanation, ...
+	Pacing      string   `json:"pacing,omitempty"`       // smart director: calm | steady | fast | punchy
+	Energy      float64  `json:"energy,omitempty"`       // smart director: 0-1 editorial energy
+	CaptionMode string   `json:"caption_mode,omitempty"` // smart director: punch | pop | clean | minimal | off
+	Transition  string   `json:"transition,omitempty"`   // smart director: xfade for the boundary after this scene
+	Emphasis    []string `json:"emphasis,omitempty"`     // smart director: exact phrases to highlight
+	Extra       []string `json:"extra,omitempty"`        // extra stock shots for a long scene (file names in the project dir)
+	ExtraSrc    []string `json:"extra_src,omitempty"`    // where the extra shots came from, to avoid repeats
 
 	narration string // narration file name, set during the voice stage
 	words     string // word-timings sidecar (free voice), for word-by-word captions

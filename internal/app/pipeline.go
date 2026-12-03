@@ -184,7 +184,7 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 				shots = append(shots, f)
 			}
 		}
-		k = int(dur / 2.5)
+		k = int(dur / shotLenFor(sc.Pacing)) // smart director pacing, 2.5s default
 		if k > len(shots)+1 {
 			k = len(shots) + 1
 		}
@@ -491,8 +491,12 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			if k != n-1 {
 				label = fmt.Sprintf("[v%d]", k)
 			}
+			tr := transition
+			if transitions[p.Scenes[k-1].Transition] { // smart director picked this boundary
+				tr = p.Scenes[k-1].Transition
+			}
 			fc = append(fc, fmt.Sprintf("%s[%d:v]xfade=transition=%s:duration=%.3f:offset=%.3f%s",
-				prev, k, transition, t, starts[k], label))
+				prev, k, tr, t, starts[k], label))
 			prev = label
 		}
 		vmap = "[vx]"
