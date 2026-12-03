@@ -402,8 +402,14 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 	clips := make([]string, n)
 	captions := s.CaptionsEnabled && !useASS
 	st.stageBegin(p, "clips", n)
+	if st.cancelRequested(p) {
+		return "", nil
+	}
 	cachedClips := 0
 	for i, sc := range p.Scenes {
+		if st.cancelRequested(p) {
+			return "", nil
+		}
 		out, reused, err := st.sceneClip(p, sc, i, captions)
 		if err != nil && captions {
 			st.update(p, func() { p.addLog("captions failed (fonts?), continuing without") })
@@ -427,6 +433,9 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		})
 	}
 	st.stageEnd(p, "clips", "done")
+	if st.cancelRequested(p) {
+		return "", nil
+	}
 
 	t := s.TransitionDuration
 	if t < 0.2 {
