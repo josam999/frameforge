@@ -13,6 +13,15 @@ import (
 // API keys live here (data/settings.json on the user's device), never in chat.
 type Settings struct {
 	GeminiAPIKey      string `json:"gemini_api_key"`
+	OpenAICompat      bool   `json:"openai_compat"`   // OpenAI-compatible script provider (OpenAI, DeepSeek, OpenRouter, Groq, Ollama)
+	OpenAIBaseURL     string `json:"openai_base_url"` // e.g. https://api.openai.com/v1
+	OpenAIKey         string `json:"openai_key"`
+	OpenAIModel       string `json:"openai_model"`
+	AIFootage         bool   `json:"ai_footage"`   // AI-generated clips (MiniMax), paid and slow: off by default
+	MiniMaxKey        string `json:"minimax_key"`
+	MiniMaxModel      string `json:"minimax_model"`
+	InstagramToken    string `json:"instagram_token"`    // long-lived Graph API token
+	InstagramUserID   string `json:"instagram_user_id"`  // Instagram professional account id
 	GeminiModel       string `json:"gemini_model"`
 	PexelsAPIKey      string `json:"pexels_api_key"`
 	PixabayAPIKey     string `json:"pixabay_api_key"`
@@ -30,6 +39,8 @@ type Settings struct {
 	UseGemini     bool `json:"use_gemini"`
 	UsePexels     bool `json:"use_pexels"`
 	UsePixabay    bool `json:"use_pixabay"`
+	EdgeTTS       bool `json:"edge_tts"`       // free Microsoft voice (on by default)
+	EdgeVoice     string `json:"edge_voice"`     // "" = auto: Egyptian Arabic / English
 	FallbackVoice bool `json:"fallback_voice"`
 	CacheEnabled  bool `json:"cache_enabled"`
 
@@ -80,6 +91,7 @@ func defaultSettings() Settings {
 		UseGemini:           true,
 		UsePexels:           true,
 		UsePixabay:          true,
+		EdgeTTS:             true,
 		FallbackVoice:       true,
 		CacheEnabled:        true,
 		Transition:          "fade",
@@ -207,6 +219,9 @@ func maskKey(k string) string {
 // another device on the network.
 func (s Settings) masked() Settings {
 	s.GeminiAPIKey = maskKey(s.GeminiAPIKey)
+	s.OpenAIKey = maskKey(s.OpenAIKey)
+	s.MiniMaxKey = maskKey(s.MiniMaxKey)
+	s.InstagramToken = maskKey(s.InstagramToken)
 	s.PexelsAPIKey = maskKey(s.PexelsAPIKey)
 	s.PixabayAPIKey = maskKey(s.PixabayAPIKey)
 	s.ElevenLabsAPIKey = maskKey(s.ElevenLabsAPIKey)
@@ -229,6 +244,9 @@ func keepSecret(sent, old string) string {
 // mergeSecrets applies keepSecret to every key field.
 func (s *Settings) mergeSecrets(old Settings) {
 	s.GeminiAPIKey = keepSecret(s.GeminiAPIKey, old.GeminiAPIKey)
+	s.OpenAIKey = keepSecret(s.OpenAIKey, old.OpenAIKey)
+	s.MiniMaxKey = keepSecret(s.MiniMaxKey, old.MiniMaxKey)
+	s.InstagramToken = keepSecret(s.InstagramToken, old.InstagramToken)
 	s.PexelsAPIKey = keepSecret(s.PexelsAPIKey, old.PexelsAPIKey)
 	s.PixabayAPIKey = keepSecret(s.PixabayAPIKey, old.PixabayAPIKey)
 	s.ElevenLabsAPIKey = keepSecret(s.ElevenLabsAPIKey, old.ElevenLabsAPIKey)
@@ -306,6 +324,17 @@ func (s *Settings) normalize() {
 		s.GeminiModel = defaultGeminiModel
 	}
 	s.ElevenLabsVoiceID = strings.TrimSpace(s.ElevenLabsVoiceID)
+	s.EdgeVoice = strings.TrimSpace(s.EdgeVoice)
+	s.MiniMaxModel = strings.TrimSpace(s.MiniMaxModel)
+	if s.MiniMaxModel == "" {
+		s.MiniMaxModel = "T2V-01"
+	}
+	s.InstagramUserID = strings.TrimSpace(s.InstagramUserID)
+	s.OpenAIBaseURL = strings.TrimSuffix(strings.TrimSpace(s.OpenAIBaseURL), "/")
+	s.OpenAIModel = strings.TrimSpace(s.OpenAIModel)
+	if s.OpenAIBaseURL != "" && !strings.HasPrefix(s.OpenAIBaseURL, "http://") && !strings.HasPrefix(s.OpenAIBaseURL, "https://") {
+		s.OpenAIBaseURL = "https://" + s.OpenAIBaseURL
+	}
 	if s.ElevenLabsVoiceID != "" && !validVoiceID(s.ElevenLabsVoiceID) {
 		s.ElevenLabsVoiceID = defaultElevenVoice
 	}
