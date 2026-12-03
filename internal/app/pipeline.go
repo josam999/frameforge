@@ -163,7 +163,7 @@ func wrapText(s string, width int) string {
 func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path string, reused bool, err error) {
 	s := st.effective(p)
 	w, h := s.frameSize()
-	pf := s.perf()
+	pf := s.perf().intermediate()
 	enc := st.activeEncoder(s)
 
 	dur := sceneDur(sc)
