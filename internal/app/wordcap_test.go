@@ -46,3 +46,33 @@ func TestRealWordDurations(t *testing.T) {
 		t.Fatalf("word captions do not follow real timings:\n%s", out)
 	}
 }
+
+// libass sweeps \k karaoke left-to-right in pixels and reorders Arabic
+// karaoke lines inconsistently, so Arabic karaoke must be one exactly-timed
+// word per event instead of a swept line. English keeps the sweep.
+func TestArabicKaraokeIsPerWord(t *testing.T) {
+	dir := t.TempDir()
+	sidecar := `[{"t":"صباح","s":0.1,"d":0.5},{"t":"الخير","s":0.6,"d":0.4},{"t":"يا","s":1.0,"d":0.16}]`
+	os.WriteFile(filepath.Join(dir, "w.json"), []byte(sidecar), 0o644)
+	sc := &Scene{Text: "صباح الخير يا", words: "w.json"}
+	out := buildASSDir(dir, []*Scene{sc}, []float64{0}, []float64{2}, capOpts{W: 720, H: 1280, Style: capKaraoke, Font: "x"})
+	if strings.Contains(out, `{\k`) {
+		t.Fatalf("Arabic karaoke must not use the sweep:\n%s", out)
+	}
+	if !strings.Contains(out, "0:00:00.00,0:00:00.50") || !strings.Contains(out, "0:00:00.50,0:00:00.90") || !strings.Contains(out, "0:00:00.90,0:00:01.06") {
+		t.Fatalf("per-word events do not follow real timings:\n%s", out)
+	}
+
+	// English karaoke keeps the sweep
+	scEN := &Scene{Text: "good morning world"}
+	out = buildASSDir(dir, []*Scene{scEN}, []float64{0}, []float64{2}, capOpts{W: 720, H: 1280, Style: capKaraoke, Font: "x"})
+	if !strings.Contains(out, `{\k`) {
+		t.Fatalf("English karaoke should keep the sweep:\n%s", out)
+	}
+
+	// estimate path (no sidecar) is per-word for Arabic too
+	out = buildASSDir(dir, []*Scene{{Text: "صباح الخير يا"}}, []float64{0}, []float64{2}, capOpts{W: 720, H: 1280, Style: capKaraoke, Font: "x"})
+	if strings.Contains(out, `{\k`) {
+		t.Fatalf("estimated Arabic karaoke must not use the sweep:\n%s", out)
+	}
+}
