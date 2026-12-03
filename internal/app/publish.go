@@ -264,6 +264,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		writeJSON(w, map[string]interface{}{
 			"youtube": map[string]interface{}{"configured": ytConfigured(s), "connected": ytConnected(s), "redirect_uri": redirectURI(r, "youtube")},
 			"tiktok":  map[string]interface{}{"configured": ttConfigured(s), "connected": ttConnected(s), "redirect_uri": redirectURI(r, "tiktok")},
+			"instagram": map[string]interface{}{"configured": igConfigured(s), "connected": igConfigured(s)},
 		})
 	})
 	mux.HandleFunc("GET /api/publish/{provider}/auth", func(w http.ResponseWriter, r *http.Request) {
@@ -378,6 +379,23 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			}
 			st.update(p, func() { p.addLog("sent to the TikTok inbox as a draft") })
 			writeJSON(w, map[string]string{"status": "ok", "note": "افتح تطبيق تيك توك وكمّل النشر من المسودات"})
+		case "instagram":
+			if !igConfigured(s) {
+				http.Error(w, "Instagram is not set up: add the access token and account id in Settings", 400)
+				return
+			}
+			caption := pr.Title
+			if pr.Description != "" {
+			caption = pr.Title + "\n\n" + pr.Description
+			}
+			link, err := igUpload(s, file, caption)
+			if err != nil {
+				st.update(p, func() { p.addLog("Instagram upload failed: %v", err) })
+				http.Error(w, err.Error(), 502)
+				return
+			}
+			st.update(p, func() { p.addLog("published to Instagram: %s", link) })
+			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		default:
 			http.Error(w, "unknown service", 404)
 		}
