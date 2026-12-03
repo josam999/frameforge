@@ -204,7 +204,7 @@ func pixabaySearch(kind, query, key string, used map[string]bool) (string, error
 
 // fetchSceneAsset fills one scene's Media: stock video first, then photo,
 // then a generated color card. Uses the shared cache when enabled.
-func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
+func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	s := st.effective(p)
 	_, h := s.frameSize()
 	vertical := h > 0 && s.Orientation == "vertical"
@@ -220,6 +220,9 @@ func (st *Store) fetchSceneAsset(p *Project, sc *Scene) {
 	for _, o := range p.Scenes {
 		if o != sc && o.Source != "" {
 			used[o.Source] = true
+			for _, x := range o.ExtraSrc {
+				used[x] = true
+			}
 		}
 	}
 	st.mu.Unlock()
