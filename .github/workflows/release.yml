@@ -26,17 +26,22 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build the four binaries
+      - name: Build frameforge and clipforge for every target
         run: |
           set -euo pipefail
           mkdir -p dist
-          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64; do
+          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64 windows/arm64; do
             os="${target%/*}"
             arch="${target#*/}"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "dist/frameforge-$os-$arch" ./cmd/frameforge
+            suffix=""
+            if [ "$os" = "windows" ]; then suffix=".exe"; fi
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" \
+              -o "dist/frameforge-$os-$arch$suffix" ./cmd/frameforge
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" \
+              -o "dist/clipforge-$os-$arch$suffix" ./cmd/clipforge
           done
           cd dist
-          sha256sum frameforge-* > SHA256SUMS.txt
+          sha256sum frameforge-* clipforge-* > SHA256SUMS.txt
       - name: Attach them to the release
         env:
           GH_TOKEN: ${{ github.token }}
