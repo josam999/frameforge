@@ -56,6 +56,7 @@ func main() {
 		lang       = flag.String("lang", "ar", "spoken language")
 		refresh    = flag.Bool("refresh", false, "re-transcribe even if cached words exist")
 		fit        = flag.Bool("fit", false, "keep the whole frame over a blurred background instead of centre-cropping")
+		fix        = flag.String("fix", "", `name corrections as "heard=shown,heard=shown"`)
 	)
 	flag.Parse()
 	if *input == "" {
@@ -63,14 +64,14 @@ func main() {
 		os.Exit(2)
 	}
 	if err := run(context.Background(), *input, *out, *n, *minLen, *maxLen, *gap,
-		*chunkWords, *python, *sidecar, *model, *lang, *refresh, *fit); err != nil {
+		*chunkWords, *python, *sidecar, *model, *lang, *refresh, *fit, *fix); err != nil {
 		fmt.Fprintln(os.Stderr, "clipforge:", err)
 		os.Exit(1)
 	}
 }
 
 func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap float64,
-	chunkWords int, python, sidecar, model, lang string, refresh, fit bool) error {
+	chunkWords int, python, sidecar, model, lang string, refresh, fit bool, fix string) error {
 
 	work := filepath.Join(out, "work")
 	if err := os.MkdirAll(work, 0o755); err != nil {
@@ -102,6 +103,7 @@ func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap floa
 	}
 
 	tr.Words = clips.Dedupe(tr.Words)
+	tr.Words = clips.FixNames(tr.Words, clips.ParseFixes(fix))
 
 	candidates := clips.Segment(tr.Words, minLen, maxLen, gap)
 	picked := clips.Pick(candidates, n)

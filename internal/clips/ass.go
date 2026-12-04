@@ -16,7 +16,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: AR,Noto Sans Arabic,96,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,2,60,60,420,1
+Style: AR,Noto Sans Arabic,120,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,2,60,60,420,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -43,7 +43,13 @@ func ASS(words []Word, clipStart float64, chunkWords int) string {
 		for _, w := range chunk {
 			parts = append(parts, w.Text)
 		}
-		fmt.Fprintf(&b, "Dialogue: 0,%s,%s,AR,,0,0,0,,%s\n", assTime(start), assTime(stop), strings.Join(parts, " "))
+		line := strings.Join(parts, " ")
+		if hasArabic(line) {
+			// A line that starts with a Latin word (a product name) would otherwise be
+			// laid out left to right, which reverses the order of the Arabic words.
+			line = "\u202b" + line + "\u202c"
+		}
+		fmt.Fprintf(&b, "Dialogue: 0,%s,%s,AR,,0,0,0,,%s\n", assTime(start), assTime(stop), line)
 	}
 	return b.String()
 }
@@ -63,4 +69,14 @@ func assTime(t float64) string {
 	m := int(t/60) % 60
 	s := t - float64(h*3600+m*60)
 	return fmt.Sprintf("%d:%02d:%05.2f", h, m, s)
+}
+
+// hasArabic reports whether s contains an Arabic letter.
+func hasArabic(s string) bool {
+	for _, r := range s {
+		if r >= 0x0600 && r <= 0x06FF {
+			return true
+		}
+	}
+	return false
 }

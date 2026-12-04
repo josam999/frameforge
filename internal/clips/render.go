@@ -19,7 +19,7 @@ type Renderer struct {
 
 // NewRenderer returns a renderer with the usual ffmpeg binary and Noto fonts.
 func NewRenderer() Renderer {
-	return Renderer{FFmpeg: "ffmpeg", FontsDir: "/usr/share/fonts/truetype/noto"}
+	return Renderer{FFmpeg: "ffmpeg", FontsDir: FontsDir()}
 }
 
 func (r Renderer) run(ctx context.Context, args ...string) error {
