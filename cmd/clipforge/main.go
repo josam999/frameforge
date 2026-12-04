@@ -55,6 +55,7 @@ func main() {
 		model      = flag.String("model", "small", "whisper model size")
 		lang       = flag.String("lang", "ar", "spoken language")
 		refresh    = flag.Bool("refresh", false, "re-transcribe even if cached words exist")
+		fit        = flag.Bool("fit", false, "keep the whole frame over a blurred background instead of centre-cropping")
 	)
 	flag.Parse()
 	if *input == "" {
@@ -62,14 +63,14 @@ func main() {
 		os.Exit(2)
 	}
 	if err := run(context.Background(), *input, *out, *n, *minLen, *maxLen, *gap,
-		*chunkWords, *python, *sidecar, *model, *lang, *refresh); err != nil {
+		*chunkWords, *python, *sidecar, *model, *lang, *refresh, *fit); err != nil {
 		fmt.Fprintln(os.Stderr, "clipforge:", err)
 		os.Exit(1)
 	}
 }
 
 func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap float64,
-	chunkWords int, python, sidecar, model, lang string, refresh bool) error {
+	chunkWords int, python, sidecar, model, lang string, refresh, fit bool) error {
 
 	work := filepath.Join(out, "work")
 	if err := os.MkdirAll(work, 0o755); err != nil {
@@ -104,6 +105,7 @@ func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap floa
 	picked := clips.Pick(candidates, n)
 
 	r := clips.NewRenderer()
+	r.Fit = fit
 	rep := report{
 		Input: input, Language: tr.Language, SourceSecs: tr.Duration,
 		Model: tr.Model, TotalWords: len(tr.Words), Candidates: len(candidates),
