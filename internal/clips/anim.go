@@ -83,7 +83,25 @@ func popLine(chunk []Word, current int) string {
 			parts = append(parts, popHidden+w.Text+popReset)
 		}
 	}
+	// libass lays the tagged runs of a line out left to right even inside an RTL embedding
+	// (measured: with no tags "كل فيديو" reads right to left, with one colour tag the same
+	// text came out "فيديو كل" and the highlight walked left to right). So for an Arabic
+	// chunk the runs are written in reverse: the first spoken word lands on the right and
+	// the highlight moves leftward. Each word is still shaped whole, so joins are intact.
+	if hasArabic(strings.Join(texts(chunk), " ")) {
+		for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
+			parts[i], parts[j] = parts[j], parts[i]
+		}
+	}
 	return strings.Join(parts, " ")
+}
+
+func texts(chunk []Word) []string {
+	t := make([]string, len(chunk))
+	for i, w := range chunk {
+		t[i] = w.Text
+	}
+	return t
 }
 
 func mathMin(a, b float64) float64 {
