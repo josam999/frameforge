@@ -101,6 +101,8 @@ func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap floa
 		return fmt.Errorf("read %s: %w", wordsPath, err)
 	}
 
+	tr.Words = clips.Dedupe(tr.Words)
+
 	candidates := clips.Segment(tr.Words, minLen, maxLen, gap)
 	picked := clips.Pick(candidates, n)
 
