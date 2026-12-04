@@ -150,3 +150,36 @@ func Pick(candidates []Clip, n int) []Clip {
 	sort.SliceStable(picked, func(i, j int) bool { return picked[i].Start < picked[j].Start })
 	return picked
 }
+
+// MaxRepeats is how many identical words in a row survive Dedupe. Whisper's decoder
+// sometimes loops on a single word ("word word word word word"), which burns caption
+// space and looks broken on screen; two in a row can be real speech, three or more is
+// almost always the decoder stuck.
+const MaxRepeats = 2
+
+// Dedupe collapses runs of the same word longer than MaxRepeats, keeping the timing of
+// the words it keeps. It is applied to the whole transcript before segmentation, so
+// captions and clip text never show a decoder loop.
+func Dedupe(words []Word) []Word {
+	if len(words) < 3 {
+		return words
+	}
+	out := make([]Word, 0, len(words))
+	run := 1
+	for i, w := range words {
+		if i > 0 && w.Text == words[i-1].Text {
+			run++
+		} else {
+			run = 1
+		}
+		if run > MaxRepeats {
+			// extend the kept word's end so the caption still covers the spoken span
+			if n := len(out); n > 0 && w.End > out[n-1].End {
+				out[n-1].End = w.End
+			}
+			continue
+		}
+		out = append(out, w)
+	}
+	return out
+}
