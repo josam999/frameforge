@@ -60,3 +60,61 @@ Transcription is cached in `<out>/work/words.json`, so re-running only re-render
 - Sources below 720p look soft after upscaling to 1080x1920.
 - The crop is centered. There is no face tracking yet.
 - Moment selection is a heuristic. There is no LLM in the loop yet.
+
+## Measured numbers
+
+All timings on a 1 vCPU / 2 GB machine, which is weaker than a normal laptop.
+
+| input | stages | wall clock |
+| --- | --- | --- |
+| 120 s talking-head video, one clip | transcribe + render | 67 s |
+| 600 s lecture, three clips | transcribe 166 s + segment and render 92 s | about 4 min 20 s |
+
+Transcription runs at roughly 0.28x the source length; rendering adds about 1x the length of the clips produced.
+
+## Arabic accuracy by content type
+
+Word error rate measured against reference transcripts, `small` model, VAD on:
+
+- Clean studio MSA (Quran recitation with known text): 12-17 %.
+- Egyptian colloquial broadcast audio (24 clips from MGB-3, 1136 reference words): **77.9 % pooled**.
+  Per clip the spread is 43 % to 142 %, and the number is not stable: the same clip, model and settings
+  transcribed four times scored 65 %, 86 %, 58 % and 70 %.
+
+Read those numbers with two caveats. The references drop unintelligible speech, which inflates strict WER;
+one clip that measured 22 % differed from its reference in about 10 places out of 49 words when read by eye.
+And the broadcast material has music and overlapping speakers, which is harder than one person talking to
+a camera.
+
+Practical reading: clear MSA or a single speaker with clean audio is usable. Egyptian colloquial broadcast
+audio is not usable with `small`.
+
+## Model options
+
+- `-model small` (default): the smallest model that is usable for Arabic at all. `tiny` and `base` measured
+  45-76 % WER.
+- Larger models need RAM. `medium` int8 did not run on a 2 GB machine (it needs about 1.5 GB for weights).
+- `Omar10lfc/whisper-large-v3-turbo-arabic-ct2-int8` (814 MB) did run in 1.6 GB peak and transcribes about
+  19 s of audio in 28 s on one core. It ships without `preprocessor_config.json`, so faster-whisper defaults
+  to 80 mel bins and crashes with a shape error; add a `preprocessor_config.json` containing
+  `{"feature_size": 128, "sampling_rate": 16000, "hop_length": 160, "chunk_length": 30, "n_fft": 400, "padding_value": 0.0}`
+  next to the model files.
+
+## What was tried and did not help
+
+- `initial_prompt` with domain vocabulary: mean WER 66.2 % without it, 70.1 % with it.
+- Audio denoising (`highpass`, `afftdn`) before transcription: 65.4 % raw against 82.1 % processed.
+- `loudnorm` alone: 66.7 %, no gain.
+- Turning VAD off: 83.9 % against 79.2 % with it.
+- `beam_size=5`: 74.1 % against 73.7 % with beam 1, and 1.5x slower.
+- Correcting out-of-vocabulary words against a 50k Arabic frequency list: 77.9 % before, 79.8 % after.
+  The list is MSA, so it rewrites correct Egyptian words into MSA ones.
+- Ranking moments by ASR confidence: Spearman -0.36 against WER, and the worst clip sat above median
+  confidence. Repeated 3-grams scored 0.36 on the same clips. Neither is good enough to rank on.
+
+## Known limits
+
+- Dialect accuracy as above. Only a language-model correction pass, or a better model, is likely to move it.
+- Sources below 720p look soft after upscaling to 1080x1920.
+- The crop is centered; there is no face tracking.
+- Moment selection is a heuristic (speech density and length near 30 s).
