@@ -15,11 +15,18 @@ import (
 // Arabic captions on Windows, where libass found no Arabic glyphs and drew a box
 // for every letter: the old default was the Linux path /usr/share/fonts/truetype/noto.
 
+// The caption font is Noto Naskh Arabic, not Noto Sans Arabic. The variable Noto Sans
+// Arabic build renders the lam-alef ligature as a box: harfbuzz maps lam+alef to its
+// "uni0627.fina.rlig" / "uni0644.init.rlig" glyphs, and those glyphs draw as .notdef in
+// that file, so "الاتنين" came out as "ال<box><box>تين" and "ولا" as "و<box><box>ا".
+// Measured on the same text and the same renderer: Naskh draws both words correctly.
+// Every font ships the same presentation forms, so the fault is the Sans build, not the
+// shaping or the bidi order.
 const (
-	captionFontFile = "NotoSansArabic.ttf"
-	captionFontURL  = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf"
+	captionFontFile = "NotoNaskhArabic.ttf"
+	captionFontURL  = "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
 	// CaptionFontFamily is the family name the ASS style asks for.
-	CaptionFontFamily = "Noto Sans Arabic"
+	CaptionFontFamily = "Noto Naskh Arabic"
 )
 
 // FontsDir returns a directory that holds an Arabic font for ffmpeg's fontsdir.
