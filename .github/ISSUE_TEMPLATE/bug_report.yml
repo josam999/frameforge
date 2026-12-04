@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in FrameForge does not work as described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Two things make the difference between a fix in a day and a week: the project log, and knowing what you ran it on.
+
+        **Never paste an API key, a token, or a screenshot with a key visible.**
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Project log
+      description: Open the project page in the dashboard, copy the log from the log box. It names the failing service and model.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Settings: phone profile, Gemini and Pixabay keys set
+        2. New project, 4-line Arabic script, Run
+        3. Fails at scene 3
+  - type: input
+    id: version
+    attributes:
+      label: FrameForge version or commit
+      description: Output of `git log -1 --oneline` in the project folder, or the release tag.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and architecture, Go version, first line of `ffmpeg -version`, and whether this is a computer or Termux on a phone.
+      placeholder: Android 14, Termux, aarch64, go1.24.1, ffmpeg 7.1
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Performance profile
+      options: ["auto", "phone", "low", "high", "not sure"]
