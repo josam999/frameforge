@@ -65,8 +65,9 @@ func TestASSPopKeepsWordsWhole(t *testing.T) {
 			t.Fatalf("event %d shows %d words, want %d: %q", i, len(got), len(words), text)
 		}
 		for j, w := range words {
-			if got[j] != w.Text {
-				t.Fatalf("event %d word %d is %q, want %q", i, j, got[j], w.Text)
+			// Arabic lines are written last word first (see popLine).
+			if got[len(got)-1-j] != w.Text {
+				t.Fatalf("event %d word %d is %q, want %q", i, len(got)-1-j, got[len(got)-1-j], w.Text)
 			}
 		}
 	}
@@ -119,5 +120,24 @@ func TestASSPopWrapsArabic(t *testing.T) {
 func TestASSHeaderNamesTheCaptionFont(t *testing.T) {
 	if !strings.Contains(ASSHeader, "Style: AR,"+CaptionFontFamily+",") {
 		t.Fatalf("ASS style does not ask for %q", CaptionFontFamily)
+	}
+}
+
+// TestASSPopRunsRightToLeft checks the direction: in an Arabic line the written order is
+// reversed, so the spoken (gold) word sits further left with every event.
+func TestASSPopRunsRightToLeft(t *testing.T) {
+	words := popWords()
+	lines := dialogueLines(ASSPop(words, 0, len(words)))
+	prev := 1 << 30
+	for i, line := range lines {
+		pos := strings.Index(line, "\\c&H0000C8FF&")
+		if pos < 0 {
+			t.Fatalf("event %d has no highlighted word", i)
+		}
+		runs := strings.Count(line[:pos], "{\\r}")
+		if i > 0 && runs >= prev {
+			t.Fatalf("event %d highlight at run %d, previous %d: not moving leftward", i, runs, prev)
+		}
+		prev = runs
 	}
 }
