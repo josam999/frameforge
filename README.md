@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/45a008dd-0f8b-488e-87e2-794a2ee74b83" alt="FrameForge turning a two-line Arabic script into a vertical video with word-by-word Arabic captions" width="280"><br>
+  <img src="https://github.com/user-attachments/assets/3ad936a8-3d9e-4a3a-95fc-9f76d8c0a17f" alt="FrameForge turning a two-line Arabic script into a vertical video with large word-by-word Arabic captions" width="280"><br>
   <sub>Three scenes from an 11-second video FrameForge made on its own from a two-line Arabic script: type, press, publish.<br>
   Pixabay footage, the free Google voice, Arabic captions word by word. No hand editing.</sub>
 </p>
