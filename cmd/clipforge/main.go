@@ -57,6 +57,7 @@ func main() {
 		refresh    = flag.Bool("refresh", false, "re-transcribe even if cached words exist")
 		fit        = flag.Bool("fit", false, "keep the whole frame over a blurred background instead of centre-cropping")
 		fix        = flag.String("fix", "", `name corrections as "heard=shown,heard=shown"`)
+		anim       = flag.String("anim", clips.AnimPop, "caption animation: pop (words pop one at a time) or none")
 	)
 	flag.Parse()
 	if *input == "" {
@@ -64,14 +65,14 @@ func main() {
 		os.Exit(2)
 	}
 	if err := run(context.Background(), *input, *out, *n, *minLen, *maxLen, *gap,
-		*chunkWords, *python, *sidecar, *model, *lang, *refresh, *fit, *fix); err != nil {
+		*chunkWords, *python, *sidecar, *model, *lang, *refresh, *fit, *fix, *anim); err != nil {
 		fmt.Fprintln(os.Stderr, "clipforge:", err)
 		os.Exit(1)
 	}
 }
 
 func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap float64,
-	chunkWords int, python, sidecar, model, lang string, refresh, fit bool, fix string) error {
+	chunkWords int, python, sidecar, model, lang string, refresh, fit bool, fix, anim string) error {
 
 	work := filepath.Join(out, "work")
 	if err := os.MkdirAll(work, 0o755); err != nil {
@@ -116,7 +117,11 @@ func run(ctx context.Context, input, out string, n int, minLen, maxLen, gap floa
 	}
 	for i, c := range picked {
 		assPath := filepath.Join(work, fmt.Sprintf("clip_%02d.ass", i+1))
-		if err := os.WriteFile(assPath, []byte(clips.ASS(c.Words, c.Start, chunkWords)), 0o644); err != nil {
+		subs := clips.ASS(c.Words, c.Start, chunkWords)
+		if anim == clips.AnimPop {
+			subs = clips.ASSPop(c.Words, c.Start, chunkWords)
+		}
+		if err := os.WriteFile(assPath, []byte(subs), 0o644); err != nil {
 			return err
 		}
 		clipPath := filepath.Join(out, fmt.Sprintf("clip_%02d.mp4", i+1))
