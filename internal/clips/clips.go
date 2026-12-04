@@ -62,28 +62,50 @@ func Segment(words []Word, min, max, gap float64) []Clip {
 	}
 	groups = append(groups, cur)
 
+	// A run of speech with no pause long enough to close a window can be longer than
+	// max on its own. Split those runs at a word boundary so they still yield clips
+	// instead of being dropped.
+	var chunks [][]Word
+	for _, g := range groups {
+		for len(g) > 0 {
+			cut := 0
+			for cut < len(g) && g[cut].End-g[0].Start <= max {
+				cut++
+			}
+			if cut == 0 {
+				cut = 1
+			}
+			chunks = append(chunks, g[:cut])
+			g = g[cut:]
+		}
+	}
+
+	// Pack whole pauses into windows. A window is only closed once it reaches min,
+	// so every emitted clip is at least min seconds long.
 	var windows [][]Word
 	var buf []Word
-	for _, g := range groups {
-		if len(buf) > 0 && g[len(g)-1].End-buf[0].Start > max {
+	flush := func() {
+		if len(buf) > 0 {
 			windows = append(windows, buf)
 			buf = nil
+		}
+	}
+	for _, g := range chunks {
+		if len(buf) > 0 && g[len(g)-1].End-buf[0].Start > max {
+			flush()
 		}
 		buf = append(buf, g...)
-		if d := g[len(g)-1].End - g[0].Start; d >= min && len(g) >= 2 {
-			windows = append(windows, buf)
-			buf = nil
+		if buf[len(buf)-1].End-buf[0].Start >= min {
+			flush()
 		}
 	}
-	if len(buf) > 0 && buf[len(buf)-1].End-buf[0].Start >= min*0.6 {
-		windows = append(windows, buf)
-	}
+	flush()
 
 	var out []Clip
 	for _, w := range windows {
 		start, end := w[0].Start, w[len(w)-1].End
 		d := end - start
-		if d < min*0.6 || d > max {
+		if d < min || d > max {
 			continue
 		}
 		c := Clip{Start: start, End: end, Words: w}
