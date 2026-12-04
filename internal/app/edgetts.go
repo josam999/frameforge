@@ -24,11 +24,12 @@ import (
 // karaoke captions reuse.
 
 const (
-	edgeToken   = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
-	edgeWS      = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1"
-	edgeOrigin  = "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold"
-	edgeAgent   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"
-	edgeTimeout = 45 * time.Second
+	edgeToken    = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
+	edgeWS       = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1"
+	edgeOrigin   = "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold"
+	edgeAgent    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"
+	edgeTimeout  = 45 * time.Second
+	edgeAttempts = 3
 )
 
 // wordTiming is one spoken word and where it lands in the audio (seconds).
@@ -84,7 +85,21 @@ func edgeVoiceFor(s Settings, lang string) string {
 // edgeTTS speaks text in voice and writes the mp3 to out. It also returns
 // the word timings (nil when the service sends none).
 func edgeTTS(text, voice, out string) ([]wordTiming, error) {
-	audio, words, err := edgeSynth(text, voice)
+	// The free service drops a connection now and then (a reset mid-turn), and a
+	// second attempt almost always goes through, so retry before giving up on the
+	// paid voice path or the Google fallback.
+	var audio []byte
+	var words []wordTiming
+	var err error
+	for attempt := 0; attempt < edgeAttempts; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 1200 * time.Millisecond)
+		}
+		audio, words, err = edgeSynth(text, voice)
+		if err == nil {
+			break
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
