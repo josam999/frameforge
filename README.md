@@ -147,6 +147,8 @@ One-time setup, from the project folder:
 ```bash
 bash scripts/install-play-farm.sh
 ```
+<img width="240" height="427" alt="5-demo" src="https://github.com/user-attachments/assets/a6816005-ce42-424a-b815-b6a2820010a1" />
+
 
 ```bash
 play_farm                 # start or reopen
