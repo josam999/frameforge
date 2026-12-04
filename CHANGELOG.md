@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.1.0: first public release (December 2026)
+
+First tagged release. Everything below works end to end on Linux; the "What was actually tested" section of the README lists what has not been run yet (a real phone, YouTube and TikTok upload, hardware encoding, voice cloning).
+
+- Script to finished video: Gemini scene planning, Pexels/Pixabay footage, ElevenLabs / Edge / Google narration, ffmpeg edit, `.srt` export
+- Arabic-first captions: shaped RTL, timed word by word, four styles, full style controls, live preview and a real preview frame
+- One Go binary with a local dashboard: no database, no Docker, no Python; phone/Termux performance profile
+- Staged, resumable rendering; multi-shot scenes; Ken Burns on stills; templates and saved presets; batch queue; watch folder
+- Optional smart director, multi-key failover, script integrity guard, trends card
+- Hardening pass: 1 MB request cap, batch cap of 200, scene cap of 500, cancel that actually stops the render
+
+## Development history (internal PR log)
+
+The entries below are the project's own build log, kept as they were written at the time. They are not release notes.
+
 PRs are stacked. Merge in order, 1 to 23.
 
 1. SRT export, per-scene ElevenLabs voice, re-run keeps scenes

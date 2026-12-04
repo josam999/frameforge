@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest something FrameForge should do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: Describe the situation, not the solution. "I make 30-second reels in Egyptian Arabic and the caption timing drifts on long words" is more useful than "add better timing".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+  - type: dropdown
+    id: weight
+    attributes:
+      label: Would this be heavy on a weak device?
+      description: FrameForge targets phones and single-core machines, so heavy features have to be opt-in switches.
+      options:
+        - "Light: UI or settings only"
+        - "Medium: extra ffmpeg pass or extra API call"
+        - "Heavy: needs a real computer"
+        - "Not sure"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
