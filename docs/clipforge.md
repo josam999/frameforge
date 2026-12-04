@@ -9,9 +9,12 @@ It is a separate command in this repository so it can reuse the ffmpeg and capti
 1. `ffmpeg` extracts a 16 kHz mono wav.
 2. A small Python sidecar (`sidecar/asr.py`) transcribes it with faster-whisper and writes
    word-level timings as JSON.
-3. Words are split at pauses and packed into candidate windows between `-min` and `-max` seconds.
+3. Runs of the same word longer than two are collapsed first: whisper's decoder sometimes loops on one
+   word, and a loop would otherwise fill a caption chunk with the same word.
+4. Words are split at pauses and packed into candidate windows between `-min` and `-max` seconds.
    Candidates are scored on speech density and length, then the best non-overlapping ones are picked.
-4. Each clip is cropped to 9:16, scaled to 1080x1920, and captioned with ASS subtitles:
+5. Each clip is cropped to 9:16 (or, with `-fit`, kept whole over a blurred background), scaled to
+   1080x1920, and captioned with ASS subtitles:
    one static Dialogue event per two-word chunk, no karaoke sweep (Arabic shaping and bidi order
    stay correct that way).
 
@@ -43,9 +46,21 @@ Flags:
 | `-model` | `small` | whisper model size |
 | `-lang` | `ar` | spoken language |
 | `-refresh` | `false` | re-transcribe even when `work/words.json` exists |
+| `-fit` | `false` | keep the whole frame over a blurred background instead of centre-cropping |
 
 The command prints a JSON report (clip times, word counts, sizes, transcript excerpt) on stdout.
 Transcription is cached in `<out>/work/words.json`, so re-running only re-renders.
+
+## Framing
+
+The default crop takes a 9:16 window out of the middle of the frame, which is right for wide footage
+with the subject in the centre. On a 1080p talking-head video it is wrong: the window is 607 px wide out
+of 1920, upscaled 1.78x, so a medium close-up becomes half a face with the eyes cut off. `-fit` keeps the
+whole frame between blurred bands instead, which is what a landscape interview or vlog needs.
+
+Both were checked on frames from a real 147 s single-speaker video (Wikimedia Commons, CC BY-SA 4.0):
+the default crop cut the top of the head, `-fit` showed the full frame with the captions still legible.
+A 28.7 s clip with `-fit` rendered in 30 s on one core.
 
 ## Measured on a 1 vCPU / 2 GB box
 
@@ -70,7 +85,14 @@ All timings on a 1 vCPU / 2 GB machine, which is weaker than a normal laptop.
 | 120 s talking-head video, one clip | transcribe + render | 67 s |
 | 600 s lecture, three clips | transcribe 166 s + segment and render 92 s | about 4 min 20 s |
 
-Transcription runs at roughly 0.28x the source length; rendering adds about 1x the length of the clips produced.
+| 147 s talking-head video, one 31.7 s clip | transcribe + render | 25 s |
+| 78 s vertical video from FrameForge, one 31.7 s clip | transcribe + render | 25 s |
+
+Transcription speed depends on whether word timestamps are on, and the sidecar always asks for them.
+Measured on this box: 612 s of broadcast audio in 364 s without word timestamps (0.6x), but 37 s of clean
+speech in 37.5 s with them (1.0x), and 150 s in 37 s on another file (0.25x). The spread is wide enough
+that a single multiplier would be a guess; treat transcription as roughly realtime on one weak core and
+measure on your own hardware. Rendering adds about 1x the length of the clips produced.
 
 ## Arabic accuracy by content type
 
@@ -88,6 +110,25 @@ a camera.
 
 Practical reading: clear MSA or a single speaker with clean audio is usable. Egyptian colloquial broadcast
 audio is not usable with `small`.
+
+## Engine comparison, three runs per condition
+
+The same 24 Egyptian clips, 1136 reference words per full run, int8, one core, identical decode settings,
+three runs each so run-to-run noise cancels out:
+
+| engine | run 1 | run 2 | run 3 | mean | decode per run |
+| --- | --- | --- | --- | --- | --- |
+| `small` | 76.6 % | 76.4 % | 77.6 % | **76.9 %** | 364 s |
+| `large-v3-turbo` Arabic fine-tune | 67.6 % | 69.0 % | 70.0 % | **68.9 %** | 627 s |
+
+On broadcast dialect material the fine-tune wins by about 8 points and the ranges do not overlap, at
+1.7x the decode time and 814 MB against 39 MB.
+
+That result does not carry over to the case this tool is for. On a clean single-speaker
+talking-to-camera video with English words mixed in, the fine-tune was clearly worse: its output was
+largely unreadable, it invented a loop of its own, and it took 108 s for 37 s of audio against 37.5 s for
+`small`. So engine choice depends on the material, and `small` stays the default. Do not read the
+broadcast comparison as a reason to switch for interviews and vlogs.
 
 ## Model options
 
@@ -114,7 +155,10 @@ audio is not usable with `small`.
 
 ## Known limits
 
-- Dialect accuracy as above. Only a language-model correction pass, or a better model, is likely to move it.
+- Dialect accuracy as above. A larger model is not a reliable fix: it helped on broadcast audio and hurt on
+  clean single-speaker audio. Only a language-model correction pass looks likely to move it.
+- Captions come from the transcript, so proper nouns are whatever the model heard ("FrameForge" can come
+  out as a different word).
 - Sources below 720p look soft after upscaling to 1080x1920.
-- The crop is centered; there is no face tracking.
+- The crop is centered; there is no face tracking. Use `-fit` for talking-head footage.
 - Moment selection is a heuristic (speech density and length near 30 s).
