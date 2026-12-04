@@ -48,7 +48,9 @@ func transitionFor(pacing string) string {
 	case "calm":
 		return "fade"
 	case "steady":
-		return "dissolve"
+		// Not "dissolve": ffmpeg's xfade dissolve is a random-noise dissolve, which
+		// looks like film grain over the cut instead of a clean transition.
+		return "fade"
 	case "fast", "punchy":
 		return "slideleft"
 	}
