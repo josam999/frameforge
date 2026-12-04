@@ -1,35 +1,77 @@
 <p align="center">
-  <img src="web/logo.svg" alt="FrameForge logo" width="112">
+  <img src="web/logo.svg" alt="FrameForge logo" width="120">
 </p>
 
 <h1 align="center">FrameForge</h1>
 
 <p align="center">
-  <b>From a script to a finished short video, on your own machine or phone.</b><br>
-  One Go binary. No database. ffmpeg renders. Arabic-first dashboard with correct RTL captions.
+  <b>Type a script. Get a finished short video. On your own machine, or on your phone.</b><br>
+  One Go binary. No database, no Docker, no Python. ffmpeg does the rendering.<br>
+  Arabic-first dashboard with RTL captions that are actually shaped correctly.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green.svg"></a>
+  <img alt="Go 1.23+" src="https://img.shields.io/badge/Go-1.23%2B-00ADD8.svg">
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Termux-lightgrey.svg">
+  <img alt="Requires ffmpeg" src="https://img.shields.io/badge/needs-ffmpeg%20%2B%20libass-orange.svg">
+  <a href="https://github.com/josam999/frameforge/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/josam999/frameforge.svg?style=social"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="FrameForge turning a two-line Arabic script into a vertical video with word-by-word Arabic captions" width="280"><br>
+  <sub>This 11-second video was made by FrameForge from a two-line Arabic script: Pixabay footage, the free Google voice,<br>
+  word-by-word Arabic captions. No hand editing. (GIF shows the first 8 seconds.)</sub>
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> &middot;
-  <a href="#run-it-on-your-phone-or-another-device">Phone (Termux)</a> &middot;
-  <a href="#the-play_farm-shortcut-termux">play_farm</a> &middot;
-  <a href="#verified-quick-start-what-was-actually-tested">What was tested</a> &middot;
-  <a href="#features">Features</a>
+  <a href="#run-it-on-your-phone-termux">Phone (Termux)</a> &middot;
+  <a href="#how-it-compares">How it compares</a> &middot;
+  <a href="#what-was-actually-tested">What was tested</a> &middot;
+  <a href="#features">Features</a> &middot;
+  <a href="docs/FAQ.md">FAQ</a> &middot;
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
+
+## Why this exists
+
+Most script-to-video tools assume you have a developer machine: Python, Docker, 4+ cores, a few GB of RAM. FrameForge was built for the case where you do not. It is a single Go binary that opens a local dashboard, and it runs on a phone inside Termux.
+
+- **Runs where you are.** One binary, ~13 MB of RAM idle, no external Go modules to download at build time. A 16-second video rendered in about 33 seconds on a single Linux core.
+- **Arabic is the first language, not a translation.** Right-to-left captions are shaped through libass, timed word by word against the narration, and can be karaoke, word-by-word, boxed or classic. Tajawal and Amiri ship with one-click font downloads.
+- **Your keys, your machine.** Nothing is uploaded anywhere except the APIs you choose. Keys live in `data/settings.json` (mode 0600) and the dashboard only ever shows them masked.
+- **Every option is a switch.** Heavy or paid features are off by default and turn on from the dashboard, with a note on weak devices.
+
+## How it compares
+
+[MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) is the project people usually find first, and it is good: 147k stars, many LLM and TTS providers, more knobs. If you have a 4-core / 4 GB machine and want the biggest provider list, use it. FrameForge is for the other case.
+
+| | FrameForge | MoneyPrinterTurbo |
+| --- | --- | --- |
+| Runtime | Go, one static binary | Python, pip or Docker |
+| Minimum hardware (from its README) | a single core, ~13 MB idle; runs in Termux on a phone | 4 cores / 4 GB RAM (recommended) |
+| Install | `go build`, then run | Docker image, or a Python environment |
+| Dashboard | local web UI, Arabic and English, RTL by default | Streamlit web UI |
+| Arabic captions | shaped RTL, timed word by word, four caption styles | see its docs |
+| Provider list | Gemini (or any OpenAI-compatible endpoint), Pexels/Pixabay, ElevenLabs / Edge / Google TTS | much larger |
+| Your data | stays on your device | stays on your device |
+
+FrameForge is newer and smaller. It has fewer integrations and has not been through a public bug hunt yet. What it does have is a working Arabic pipeline on hardware that fits in your pocket.
 
 ## Screenshots
 
-Taken from the running app with a test project (a 3 scene Arabic script, stock footage from Pixabay, free Google voice). No API keys or personal data are visible. Headless Chrome cannot play H.264, so the video boxes show real frames taken from the rendered `output.mp4`.
+Taken from the running app with a test project (a 3-scene Arabic script, Pixabay footage, the free Google voice). No API keys or personal data are visible. Headless Chrome cannot play H.264, so the video boxes show real frames taken from the rendered `output.mp4`.
 
 <p align="center">
   <img width="860" src="docs/screenshots/project.svg" alt="A finished project: scenes, keywords and the video preview"><br>
-  <sub>Project page: run, preview, download the video and SRT, edit every scene</sub>
+  <sub>Project page: run, preview, download the video and the SRT, edit every scene</sub>
 </p>
 
 <table>
   <tr>
     <td align="center"><img width="420" src="docs/screenshots/new-project.svg" alt="New project: write a script or give an idea"><br><sub>New project: paste a script, or give an idea or an article link</sub></td>
-    <td align="center"><img width="420" src="docs/screenshots/settings.svg" alt="Settings: API key fields (empty)"><br><sub>Settings: where the API keys go (shown empty)</sub></td>
+    <td align="center"><img width="420" src="docs/screenshots/settings.svg" alt="Settings: API key fields, shown empty"><br><sub>Settings: where the API keys go (shown empty)</sub></td>
   </tr>
 </table>
 
@@ -38,203 +80,179 @@ Taken from the running app with a test project (a 3 scene Arabic script, stock f
   <sub>The same project at phone width (390 px)</sub>
 </p>
 
-## Features
-
-- Scene planning from a script, with keywords per scene
-- Script generation from an idea or an article link
-- Stock footage from Pexels/Pixabay, or your own video/image per scene
-- Narration with ElevenLabs, per-scene voice, free fallback voice
-- Transitions, whoosh sound effects, background music library with ducking
-- Captions are the main feature. Dashboard controls for style (karaoke, word-by-word, box, classic), font (installed, one-click downloads, or upload your own), size, colors (text, active word, outline, box), outline width, box opacity, position (top/middle/bottom), animation (pop, fade, slide), bold and uppercase, with a live preview and a real ffmpeg preview frame. Set them globally in Settings, or override them for one video on its project page. Arabic is shaped correctly through libass.
-- Video templates (reels, shorts, explainer, square) and saved style presets
-- Fast silent preview (360p) for one scene or the whole video
-- Edit, add, delete and reorder scenes; rename, cancel, delete projects
-- Batch queue: many scripts, one after another
-- `.srt` export
-- Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
-- Performance profiles: auto, low, high, and **phone** (480p, 20 fps, ultrafast, ffmpeg capped to 2 threads) for Termux or low-memory devices
-- Staged, resumable rendering: scene clips and narration are cached per scene, so a stopped render continues where it stopped and editing one scene re-renders only that scene. Per-stage progress (with how many came from the cache) shows in the dashboard
-- Optional hardware video encoding (Settings > Performance): tested on your device, falls back to the normal encoder if it fails. It is not supported everywhere
-- Voice picker and ElevenLabs voice cloning, with a default voice per language (narration language only, there is no translation feature)
-- Music that follows the scene mood (tag each track, the bed crossfades by mood)
-- Script analysis: scores the hook in the first 3 seconds and suggests a scene split
-- Branding: logo watermark plus a fixed intro/outro on every video, off per project if you want
-- Watch folder: drop a `.txt`/`.md` script in a folder and it queues itself (done/ and failed/ subfolders)
-- Per-video report: duration, which services were used, rough cost per service
-
 ## Quick start
 
-Requirements: Go 1.23 or newer (to build), and ffmpeg and ffprobe on PATH (for styled captions ffmpeg needs libass).
+Requirements: **Go 1.23+** to build, and **ffmpeg + ffprobe** on your `PATH` (styled captions need ffmpeg built with libass, which the usual package builds are).
 
-```
+```bash
+git clone https://github.com/josam999/frameforge
+cd frameforge
 go build -o frameforge ./cmd/frameforge
 ./frameforge                      # http://127.0.0.1:8080
-./frameforge -addr 0.0.0.0:8080   # open from another device
-./frameforge -data mydata         # data directory (default ./data)
-./frameforge -demo                # seed a demo project
 ```
 
-Or without building: `go run ./cmd/frameforge`. On start it checks that ffmpeg and ffprobe work and says so if not. On Termux the packages are `pkg install golang ffmpeg`.
+Useful flags:
 
-## Run it on your phone or another device
+```bash
+./frameforge -addr 0.0.0.0:8080   # open it from your phone or another device on the same network
+./frameforge -data mydata         # data directory (default ./data)
+./frameforge -demo                # seed a demo project so you can click around first
+```
 
-Two ways. Pick one.
+Or without building: `go run ./cmd/frameforge`. On start it checks that ffmpeg and ffprobe work and tells you if they do not. It also works with **no API keys at all**: colour-card visuals and the free Google voice.
+
+## Run it on your phone (Termux)
+
+Two ways to use it on a phone. Pick one.
 
 ### A. On the phone itself (Android, Termux)
 
-Install Termux from F-Droid (the Play Store version is outdated and breaks package installs). Then open Termux and run these steps in order.
+Install Termux from **F-Droid** (the Play Store build is outdated and breaks package installs), then run these in order.
 
 1. Update Termux first. Skipping this is the usual cause of the ffmpeg "link error":
-   ```
+   ```bash
    pkg update && pkg upgrade -y
    ```
-   If it asks a question about config files, press Enter to keep the default.
+   If it asks about config files, press Enter to keep the defaults.
 2. Install the tools:
+   ```bash
+   pkg install -y golang ffmpeg git
    ```
-   pkg install -y golang ffmpeg unzip
-   ```
-3. Give Termux access to your phone storage (tap Allow when asked):
-   ```
+3. Give Termux access to phone storage (tap Allow):
+   ```bash
    termux-setup-storage
    ```
-4. Get the code. This repository is private, so `git clone` asks for a password and GitHub rejects your normal password. Use the ZIP instead:
-   - In the phone browser, sign in to GitHub and open https://github.com/josam999/frameforge
-   - Tap **Code** > **Download ZIP** (on a phone, if you do not see it, switch the browser to "Desktop site").
-   - Back in Termux:
-     ```
-     cp ~/storage/downloads/frameforge-main.zip ~/
-     unzip -o ~/frameforge-main.zip
-     cd ~/frameforge-main
-     ```
-   If the file has another name (for example `frameforge-main (1).zip`), run `ls ~/storage/downloads` and use that name.
-5. Build and run:
+4. Get the code:
+   ```bash
+   git clone https://github.com/josam999/frameforge
+   cd frameforge
    ```
+   If you would rather not use git, download the ZIP: open the repository in the phone browser, tap **Code > Download ZIP** (switch the browser to "Desktop site" if you cannot see it), then `cp ~/storage/downloads/frameforge-main.zip ~/ && unzip -o ~/frameforge-main.zip && cd ~/frameforge-main`.
+5. Build and run:
+   ```bash
    go build -o frameforge ./cmd/frameforge
    ./frameforge
    ```
 6. Open `http://127.0.0.1:8080` in the phone browser.
-7. In Settings > Performance choose **phone** (480p, 20 fps, light on memory).
+7. In **Settings > Performance** choose **phone** (480p, 20 fps, ultrafast, ffmpeg limited to 2 threads).
 
 Tip: run `termux-wake-lock` so Android does not stop a long render when the screen turns off.
 
-Alternative to the ZIP: `git clone` works if you use a GitHub personal access token as the password (GitHub > Settings > Developer settings > Fine-grained tokens, read access to Contents for this repository). Type it only in Termux, never share it in chat. To update later, download the ZIP again.
+### The `play_farm` shortcut (Termux)
 
-Untested: these Termux steps were written from the project's flags and Termux's standard commands and have not been run on a real phone by the author of this PR. The first build downloads nothing (no external Go modules) but can take a few minutes on a phone. If a step fails, the error text of that step is what to look at.
+One command to start, or reopen, FrameForge from anywhere in Termux. It finds the project folder, opens the dashboard if the server is already answering, replaces a stuck process, rebuilds the binary if the code changed, starts the server in the background (log in `frameforge.log`), waits until it answers (up to 40 s) and opens the browser.
 
-### The play_farm shortcut (Termux)
+One-time setup, from the project folder:
 
-After the one-time setup below, typing `play_farm` in Termux does this:
-
-1. finds the project folder (the one you set it up from),
-2. if FrameForge already answers on the port, it just opens the dashboard,
-3. if an old FrameForge process is stuck and does not answer, it stops it first,
-4. builds the binary if it is missing or the code changed,
-5. starts the server in the background (log in `frameforge.log` inside the project folder),
-6. waits until the server answers (up to 40 seconds), then opens the dashboard in the phone browser.
-
-One-time setup, from the project folder (after you unzip it, as in the steps above):
-
-```
-cd ~/frameforge-main
+```bash
 bash scripts/install-play-farm.sh
 ```
 
-It creates a `play_farm` command in Termux's `bin` folder. If it says `bin` is not in your PATH, run the `echo ... >> ~/.bashrc` line it prints, then open a new Termux session.
-
-Use it:
-
-```
-play_farm          # start (or reopen) FrameForge
-play_farm stop     # stop it
-FF_PORT=8081 play_farm   # use another port if 8080 is taken
+```bash
+play_farm                 # start or reopen
+play_farm stop            # stop it
+FF_PORT=8081 play_farm    # another port if 8080 is taken
 ```
 
-If you unzip a newer copy into a different folder, run `bash scripts/install-play-farm.sh` again from that folder. If the old folder was deleted, `play_farm` says so and tells you what to do.
+If it says `bin` is not in your `PATH`, run the `echo ... >> ~/.bashrc` line it prints and open a new Termux session.
 
-Checked on Linux: start, reopen when already running, a stuck (frozen) process being replaced, stop, a different program already holding the port (clear message, nothing killed), a missing project folder, a build error (shows the error and stops), and running without `pgrep`/`pkill`. Not tested on a phone: `am start` opening the browser (if it fails the script prints the address instead), `termux-wake-lock`, and the install script inside Termux.
+**Honest note:** the Termux steps and `play_farm` were written from the project's flags and Termux's standard commands. `play_farm` was exercised on Linux (start, reopen, replace a frozen process, stop, port already in use, missing folder, build error). None of it has been run on a real phone yet. If a step fails, the error text of that step is what to look at, and please open an issue with it.
 
-### B. On a computer, use it from the phone or any other device
+### B. On a computer, used from your phone
 
-1. Start it so it listens on your network:
-   ```
-   ./frameforge -addr 0.0.0.0:8080
-   ```
-2. Find the computer's local IP (for example `192.168.1.20`).
-3. On the phone or tablet (same Wi-Fi), open `http://192.168.1.20:8080`.
+```bash
+./frameforge -addr 0.0.0.0:8080
+```
 
-Only do this on a network you trust. The dashboard has no login, and anyone who can reach the port can use your saved API keys.
+Then, on the phone (same Wi-Fi), open `http://<computer-ip>:8080`.
 
-## Verified quick start (what was actually tested)
+Only do this on a network you trust. The dashboard has no login, and anyone who can reach the port can use your saved API keys. There is no plan to add remote access.
 
-This is the exact path that was run end to end, on Linux (Go 1.26, a Linux build of ffmpeg, a fresh copy of the repository), with real Gemini, Pixabay and ElevenLabs keys and the **phone** performance profile.
+## Features
 
-1. Build and run:
-   ```
-   go build -o frameforge ./cmd/frameforge
-   ./frameforge
-   ```
-   It prints `FrameForge dashboard: http://127.0.0.1:8080`. The dashboard and its CSS, JS and logo load with HTTP 200.
-2. Open the dashboard, go to **الإعدادات (Settings)** and paste your keys, then press **حفظ الإعدادات (Save)**:
+**Planning and script**
+- Scene planning from a script, with keywords per scene
+- Optional smart director: chooses a caption style and rhythm per scene, on by default, one switch back to the plain behaviour
+- Script generation from an idea or an article link, hook analysis that scores your first 3 seconds and suggests a scene split
+- Trend card: live trends for your country with a "write a script about this" button
 
-   | Field in Settings | What it needs |
-   | --- | --- |
-   | Gemini API Key | a key from https://aistudio.google.com (keys do not always start with `AIza`) |
-   | Pixabay API Key | the key shown at https://pixabay.com/api/docs when you are signed in |
-   | ElevenLabs API Key | optional. Free plans can only use premade voices (the default voice is one) |
+**Footage and sound**
+- Stock video and photos from Pexels and Pixabay, or your own video/image per scene
+- Multi-shot scenes (a new cut every 2-3 s) and slow zoom (Ken Burns) on stills
+- Narration with ElevenLabs (per-scene voice, cloning), free Edge or Google voice as fallback, one default voice per language
+- Music library with ducking, and a music bed that follows the scene mood
+- Transitions and whoosh sound effects
 
-   Keys are saved only in `data/settings.json` on your device (mode 0600) and are never part of the repository. Never paste a key into an issue, a chat or this README.
-3. In Settings > **الأداء (Performance)** choose **phone** (480p, 20 fps, ultrafast encoder, ffmpeg limited to 2 threads).
-4. Create a project: paste an Arabic or English script (or use the idea box to generate one), then press run.
-5. Expected result for a 4 to 7 scene script on this setup:
-   - the project log shows `Gemini planned N scenes`, one `video for "..."` line per scene, `narration ready`, `rendered scene i/N`, `subtitles: output.srt`, `done: output.mp4`;
-   - `data/projects/<id>/output.mp4` (H.264 video 480x854 at 20 fps plus AAC audio) and `output.srt`;
-   - measured: a 16 second video took about 33 seconds in total on a Linux machine and the file was about 3.4 MB; the same script with the free Google voice instead of ElevenLabs finished in about 25 seconds.
-6. Run the same project again and unchanged scenes come from the cache (a rerun took about 1 second).
+**Captions (the main feature)**
+- Styles: karaoke, word by word, box, classic
+- Font: installed fonts, one-click downloads (Tajawal, Amiri) or upload your own; size, text/active-word/outline/box colours, outline width, box opacity, position, animation (pop, fade, slide), bold, uppercase
+- Live preview in the browser, plus a real ffmpeg preview frame before you commit
+- Arabic shaped correctly through libass; punctuation stripped from timed words
+- `.srt` export
 
-Checked on Linux: build, `go vet`, `go test`, the run above, cancel, rerun, restart in the middle of a render (the project goes back to draft and can be run again), delete, the watch folder, Google voice without an ElevenLabs key, Arabic captions drawn on real footage.
-
-Not tested on a phone: the Termux steps, the dashboard in a phone browser, and render speed on phone hardware. The Settings page was opened and screenshotted in desktop Chrome (headless); the keys themselves were applied to the test server through its API, not typed into the form. YouTube and TikTok upload, hardware encoding, music and branding uploads and voice cloning were not tested at all.
-
-If something fails, open the project page and read its log: it now names the failing service (for example the Gemini model that returned an error, or an ElevenLabs plan limit).
+**Production and output**
+- Video templates (reels, shorts, explainer, square) and saved style presets
+- Fast silent 360p preview of one scene or the whole video
+- Staged, resumable rendering: scene clips and narration are cached per scene, so a stopped render continues where it stopped and editing one scene re-renders only that scene
+- Performance profiles: auto, low, high, and **phone**; optional hardware encoding with a fallback if the device refuses it
+- Publish pack per video: title, description, hashtags, thumbnail
+- Direct upload to YouTube (private by default) and TikTok (sent to your app inbox as a draft)
+- Multi-aspect output (9:16, 1:1, 16:9) as an opt-in toggle
+- Branding: logo watermark plus intro/outro on every video, switchable per project
+- Watch folder: drop a `.txt`/`.md` script in a folder and it queues itself (`done/` and `failed/` subfolders)
+- Batch queue: many scripts, one after another
+- Per-video report: duration, which services were used, rough cost per service
 
 ## API keys
 
-Nothing is read from environment variables or the code. Open **Settings** in the dashboard and paste the keys. They are saved in `data/settings.json` (mode 0600) and the API only ever returns them masked. The app also works with no keys at all (colour-card visuals and the free Google voice).
+Nothing is read from environment variables or from the code. Open **Settings** in the dashboard and paste the keys; they are saved in `data/settings.json` (mode 0600) and the API only ever returns them masked. Several keys can go in one field, separated by commas or new lines: if one is refused, the next is tried.
 
-| Key | Used for |
-| --- | --- |
-| Gemini | scene planning and script generation |
-| Pexels, Pixabay | stock video and photos |
-| ElevenLabs | narration (falls back to Google TTS) |
-| YouTube client id/secret | direct upload (optional) |
-| TikTok client key/secret | direct upload as draft (optional) |
+| Key | Used for | Required? |
+| --- | --- | --- |
+| Gemini | scene planning and script generation | no, but strongly recommended |
+| Pexels, Pixabay | stock video and photos | no, but without them you get colour cards |
+| ElevenLabs | narration | no, free Edge and Google voices work |
+| OpenAI-compatible endpoint | alternative script provider (MiniMax and others) | no |
+| YouTube client id/secret | direct upload | no |
+| TikTok client key/secret | direct upload as draft | no |
 
-## Update and troubleshooting
+Keys are never part of this repository. Never paste a key into an issue, a chat or a pull request.
 
-**Updating.** Your settings and projects live in the `data` folder next to the program (`./data` by default). When you download a new ZIP and unzip it into a new folder, copy the old `data` folder into the new one first, or you start with empty settings and have to paste the keys again. Then run `bash scripts/install-play-farm.sh` from the new folder so `play_farm` points at it. (From the code's defaults, not tried on a phone.)
+## What was actually tested
+
+Run end to end on Linux (Go 1.26, a Linux build of ffmpeg, a fresh copy of the repository) with real Gemini, Pixabay and ElevenLabs keys and the **phone** performance profile.
+
+Measured:
+- A 16-second video took about 33 seconds in total; the same script with the free Google voice took about 25 seconds; the file was about 3.4 MB.
+- Running the same project again took about 1 second, because unchanged scenes come from the cache.
+- 20 projects created at the same time all completed; API responses stayed under 3 ms; no data races under `-race`.
+- Idle memory about 13 MB; a 10 MB request body is rejected instead of inflating it.
+
+Checked: build, `go vet`, `go test`, the run above, cancel, rerun, restart in the middle of a render (the project goes back to draft and can be run again), delete, the watch folder, Google voice with no ElevenLabs key, Arabic captions drawn on real footage, path traversal and SSRF probes, key masking.
+
+**Not tested:** the Termux steps and `play_farm` on a real phone, the dashboard in a phone browser, render speed on phone hardware, YouTube and TikTok upload, hardware encoding, voice cloning, music and branding uploads, Instagram Reels publishing, MiniMax video.
+
+If something fails, open the project page and read its log. It names the failing service, for example the Gemini model that returned an error or an ElevenLabs plan limit.
+
+## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Termux `ffmpeg` "link error" | Termux packages are out of date. Run `pkg update && pkg upgrade -y`, then install again. |
-| Port 8080 already in use | Another copy is running. `play_farm stop`, or start on another port: `FF_PORT=8081 play_farm`. |
-| Demo project stays on "assets" and Run says already running | Old build (fixed in this repository). Rebuild from the current ZIP. |
-| Scenes are plain colour cards and the script looks canned | No Gemini or Pixabay/Pexels key saved, or the Gemini model returned an error. Open the project page and read its log: it names the failing service and model. |
-| ElevenLabs voice error on a free plan | Library voices need a paid plan. Use a premade voice (the default is one) or leave the key empty for the free Google voice. |
-| `git clone` asks for a password and fails | The repository is private. Use the ZIP download (see the Termux steps). |
+| Termux `ffmpeg` "link error" | Termux packages are out of date. `pkg update && pkg upgrade -y`, then install again. |
+| Port 8080 already in use | Another copy is running. `play_farm stop`, or start on another port: `FF_PORT=8081 play_farm`, or `./frameforge -addr 127.0.0.1:8081`. |
+| Scenes are plain colour cards and the script looks canned | No Gemini or Pixabay/Pexels key saved, or the Gemini model returned an error. The project log names the failing service. |
+| ElevenLabs voice error on a free plan | Library voices need a paid plan. Use a premade voice (the default is one) or leave the key empty for the free voice. |
+| Captions show as boxes or disconnected letters | ffmpeg was built without libass, or the font has no Arabic glyphs. Install a build with libass, or use the one-click Tajawal download in Settings. |
+| `go build` fails on an old Go | Go 1.23 or newer is required. |
+| A render stops when the screen turns off (phone) | `termux-wake-lock` before starting it. |
 
-## Project layout
+More in the [FAQ](docs/FAQ.md).
 
-```
-cmd/frameforge/     main: flags, store, server, listen
-internal/app/       the product: store, pipeline, features, HTTP routes
-internal/ffx/       ffmpeg, HTTP and file helpers (no domain knowledge)
-web/                dashboard HTML, CSS, JS — embedded into the binary
-docs/ARCHITECTURE.md  what each file does and how a render flows
-```
+## Updating
 
-Tests live next to the code they cover. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full map.
+Your settings and projects live in the `data` folder next to the program (`./data` by default). To update, get the new code, copy your old `data` folder into the new one, and rebuild. Then run `bash scripts/install-play-farm.sh` from the new folder so `play_farm` points at it. On a phone, use `git pull` inside the folder instead of unzipping a new copy.
 
-## Direct upload setup
+## Direct upload setup (optional)
 
 1. YouTube: create an OAuth client (Web application) in Google Cloud with the YouTube Data API v3 enabled. TikTok: create an app in TikTok for Developers with the `video.upload` scope.
 2. In Settings, paste the client id and secret, and save.
@@ -243,8 +261,43 @@ Tests live next to the code they cover. See [docs/ARCHITECTURE.md](docs/ARCHITEC
 
 ## Tests
 
-```
+```bash
 go vet ./... && go test ./...
 ```
 
-See `CHANGELOG.md` for the PR history.
+## Project layout
+
+```
+cmd/frameforge/       main: flags, store, server, listen
+internal/app/         the product: store, pipeline, features, HTTP routes
+internal/ffx/         ffmpeg, HTTP and file helpers (no domain knowledge)
+web/                  dashboard HTML, CSS, JS, embedded into the binary
+docs/ARCHITECTURE.md  what each file does and how a render flows
+scripts/              install-play-farm.sh
+```
+
+Tests live next to the code they cover. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full map and the render flow.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers how to build, run the tests, and what makes a good bug report. If you are not sure something is a bug, open an issue and paste the project log.
+
+## License
+
+MIT. Use it, sell what you make with it, fork it. Attribution is nice but not required.
+
+---
+
+## بالعربي
+
+**فريم فورج** بيحوّل سكريبت مكتوب لفيديو كامل متعمول: يختار اللقطات، يسجّل الصوت، ويرسم الكابشن العربي كلمة كلمة بشكل صحيح. برنامج واحد مكتوب بـ Go، من غير داتابيز ولا Docker، وبيشتغل على الموبايل جوّه Termux.
+
+**أسرع طريقة:**
+
+```bash
+pkg install -y golang ffmpeg git
+git clone https://github.com/josam999/frameforge
+cd frameforge && go build -o frameforge ./cmd/frameforge && ./frameforge
+```
+
+افتح `http://127.0.0.1:8080` في المتصفح، وحط مفاتيحك من صفحة **الإعدادات** (Gemini للتخطيط، Pixabay أو Pexels للقطات، ElevenLabs للصوت، وكلهم اختياريين). اختار **phone** في إعدادات الأداء لو بتشتغل على موبايل. التفاصيل الكاملة في [docs/FAQ.md](docs/FAQ.md) وفي قسم Termux فوق.
