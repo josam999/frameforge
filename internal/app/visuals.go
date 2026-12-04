@@ -237,6 +237,15 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	if sc.Keywords == "" {
 		sc.Keywords = keywordsOf(sc.Text)
 	}
+	// Stock search needs English tags; a scene planned without the AI carries
+	// Arabic keywords that would otherwise find nothing.
+	search := sc.Keywords
+	if !hasLatin(search) {
+		if en := translateKeywords(search); en != "" {
+			st.update(p, func() { p.addLog("scene keywords %q searched as %q", sc.Keywords, en) })
+			search = en
+		}
+	}
 	ext := ".mp4"
 	var link, kind string
 
@@ -261,17 +270,17 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	var sources []source
 	if aiFootageConfigured(s) {
 		sources = append(sources,
-			source{"minimax", "video", func() (string, error) { return minimaxVideo(sc.Keywords, s.MiniMaxKey, s.MiniMaxModel) }})
+			source{"minimax", "video", func() (string, error) { return minimaxVideo(search, s.MiniMaxKey, s.MiniMaxModel) }})
 	}
 	if s.UsePexels && s.PexelsAPIKey != "" {
 		sources = append(sources,
-			source{"pexels", "video", func() (string, error) { return pexelsSearchKeys("video", sc.Keywords, s.PexelsAPIKey, vertical, used) }},
-			source{"pexels", "photo", func() (string, error) { return pexelsSearchKeys("photo", sc.Keywords, s.PexelsAPIKey, vertical, used) }})
+			source{"pexels", "video", func() (string, error) { return pexelsSearchKeys("video", search, s.PexelsAPIKey, vertical, used) }},
+			source{"pexels", "photo", func() (string, error) { return pexelsSearchKeys("photo", search, s.PexelsAPIKey, vertical, used) }})
 	}
 	if s.UsePixabay && s.PixabayAPIKey != "" {
 		sources = append(sources,
-			source{"pixabay", "video", func() (string, error) { return pixabaySearchKeys("video", sc.Keywords, s.PixabayAPIKey, used) }},
-			source{"pixabay", "photo", func() (string, error) { return pixabaySearchKeys("photo", sc.Keywords, s.PixabayAPIKey, used) }})
+			source{"pixabay", "video", func() (string, error) { return pixabaySearchKeys("video", search, s.PixabayAPIKey, used) }},
+			source{"pixabay", "photo", func() (string, error) { return pixabaySearchKeys("photo", search, s.PixabayAPIKey, used) }})
 	}
 
 	for _, src := range sources {
