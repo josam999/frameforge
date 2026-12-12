@@ -351,7 +351,7 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 					} else {
 						p.use().StockPhotos++
 					}
-					p.addLog("المشهد %d: %s %s (من الكاش)", idx+1, kind, sc.Keywords)
+					p.addLog("المشهد %d: %s %s (من الكاش)", idx+1, kindArabic(kind), sc.Keywords)
 				})
 				return
 			}
@@ -371,7 +371,7 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 		} else {
 			p.use().StockPhotos++
 		}
-		p.addLog("المشهد %d: %s لـ %q", idx+1, kind, sc.Keywords)
+		p.addLog("المشهد %d: %s لـ %q", idx+1, kindArabic(kind), sc.Keywords)
 	})
 }
 
@@ -380,4 +380,16 @@ func colorCard(path string, w, h, index int) error {
 	return ffx.Run("ffmpeg", "-y", "-f", "lavfi",
 		"-i", fmt.Sprintf("color=c=%s:s=%dx%d:d=1:r=30", color, w, h),
 		"-frames:v", "1", path)
+}
+
+// kindArabic is the word a person reads in the log. The internal kind stays
+// English: it is stored on the scene and read back by the pipeline.
+func kindArabic(kind string) string {
+	switch kind {
+	case "video":
+		return "فيديو"
+	case "photo":
+		return "صورة"
+	}
+	return kind
 }
