@@ -52,3 +52,50 @@ func TestFFEscape(t *testing.T) {
 		t.Fatalf("not escaped enough: %s", got)
 	}
 }
+
+// A single word wider than the caption area must be broken or shrunk, never
+// drawn off the edges of the frame.
+func TestFitTokenLongWord(t *testing.T) {
+	long := "https://frameforge.example.com/download/export-final.mp4"
+	got := fitToken(long, 70, 640)
+	if got == assText(long) {
+		t.Fatalf("long token was not fitted: %q", got)
+	}
+	if !strings.Contains(got, `\N`) && !strings.Contains(got, `\fscx`) {
+		t.Fatalf("no break and no scale: %q", got)
+	}
+	for _, l := range strings.Split(strings.ReplaceAll(got, `\N`, "\n"), "\n") {
+		l = strings.NewReplacer("{\\fscx40\\fscy40}", "", "{\\fscx", "", "\\fscy", "", "}", "").Replace(l)
+		if w := tokenWidth(l, 70); w > 640 {
+			t.Fatalf("line still too wide (%d): %q", w, l)
+		}
+	}
+	// an ordinary word is left exactly as it was
+	if got, want := fitToken("القايمة", 70, 640), assText("القايمة"); got != want {
+		t.Fatalf("short word changed: %q want %q", got, want)
+	}
+	// a token with no separators is hard-broken rather than clipped
+	if got := fitToken(strings.Repeat("م", 120), 70, 640); !strings.Contains(got, `\N`) {
+		t.Fatalf("unbroken long Arabic token: %q", got)
+	}
+}
+
+// An emoji in the script has no glyph in the caption font: it used to be drawn
+// as an empty box on screen. It must be dropped, and its page with it.
+func TestCaptionDropsEmoji(t *testing.T) {
+	if got := stripEmoji("اختار Export 🎬 من القايمة"); got != "اختار Export  من القايمة" {
+		t.Fatalf("stripEmoji = %q", got)
+	}
+	if got := stripEmoji("👨‍👩‍👧"); got != "" {
+		t.Fatalf("joined emoji left %q", got)
+	}
+	scenes := []*Scene{{Text: "افتح 🎬 التطبيق", Duration: 3}}
+	starts, durs := []float64{0}, []float64{3}
+	ass := buildASSDir("", scenes, starts, durs, capOpts{W: 720, H: 1280, Style: capWord, Font: "Tajawal", Size: 70})
+	if strings.Contains(ass, "🎬") {
+		t.Fatalf("emoji still in the ASS:\n%s", ass)
+	}
+	if n := strings.Count(ass, "Dialogue:"); n != 2 {
+		t.Fatalf("expected 2 caption pages, got %d:\n%s", n, ass)
+	}
+}
