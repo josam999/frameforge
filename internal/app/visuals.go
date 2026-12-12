@@ -241,9 +241,15 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	// Arabic keywords that would otherwise find nothing.
 	search := sc.Keywords
 	if !hasLatin(search) {
-		if en := translateKeywords(search); en != "" {
+		if en, err := st.tr.get(search); en != "" {
 			st.update(p, func() { p.addLog("كلمات المشهد %q اتبحث عنها بـ %q", sc.Keywords, en) })
 			search = en
+		} else if err != nil {
+			// say it out loud: the search then runs on Arabic keywords, finds
+			// nothing, and the scene becomes a colour card
+			st.update(p, func() {
+				p.addLog("تعذّر ترجمة كلمات مشهد %q (%v): البحث هيتم بالعربي وممكن مفيش لقطة", sc.Keywords, err)
+			})
 		}
 	}
 	ext := ".mp4"

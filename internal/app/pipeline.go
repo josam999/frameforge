@@ -68,6 +68,26 @@ func (st *Store) runPipeline(p *Project) {
 	}
 	st.update(p, func() { p.Status = "assets" })
 	st.stageBegin(p, "assets", len(p.Scenes))
+	// Stock search needs English tags, so every Arabic scene keyword has to be
+	// translated. Doing that one scene at a time was the longest part of a long
+	// render, so it happens here, six at a time, before the asset loop.
+	kws := make([]string, 0, len(p.Scenes))
+	for _, sc := range p.Scenes {
+		if sc.Keywords == "" {
+			sc.Keywords = keywordsOf(sc.Text)
+		}
+		kws = append(kws, sc.Keywords)
+	}
+	if fetched, failed := st.tr.prefetch(kws); fetched > 0 || len(failed) > 0 {
+		st.update(p, func() {
+			if fetched > 0 {
+				p.addLog("ترجمة كلمات المشاهد: %d كلمة جديدة اترجمت", fetched)
+			}
+			if len(failed) > 0 {
+				p.addLog("تنبيه: %d مشهد تعذّرت ترجمة كلماته وهيتعمل كارت لون لحد ما الترجمة ترجع", len(failed))
+			}
+		})
+	}
 	for _, sc := range p.Scenes {
 		if st.cancelRequested(p) {
 			break
@@ -829,21 +849,22 @@ func kenBurnsFilter(w, h, fps int, dur float64, idx int) string {
 }
 
 // renderEstimate is the sentence shown when a render will take more than a
-// couple of minutes. The numbers come from measured runs: about 8 seconds of
-// work per scene (asset search, narration, clip) and 0.35 seconds of encoding
-// per second of video. A 6-scene, 45-second project measured 61.6 s against an
-// estimate of 64 s; a 12-scene, 41-second one measured 106 s against 110 s.
+// couple of minutes. The numbers come from measured runs: about 3 seconds of
+// work per scene (asset, narration, clip) and 0.15 seconds of encoding per
+// second of video. A 6-scene, 45-second project measured 22 s against an
+// estimate of 25 s once the keyword translation stopped costing 5.5 s a scene.
+// Stock downloads add to this, so the estimate is a floor for a keyed setup.
 func renderEstimate(scenes []*Scene) string {
 	words := 0
 	for _, sc := range scenes {
 		words += len(strings.Fields(sc.Text))
 	}
 	video := float64(words) / 2.4 // Arabic narration runs at about 2.4 words a second
-	secs := 8*float64(len(scenes)) + 0.35*video
+	secs := 3*float64(len(scenes)) + 0.15*video
 	if secs < 180 {
 		return ""
 	}
-	return fmt.Sprintf("تقدير: %d مشهد، الفيديو حوالي %s، والرندر هنا هياخد حوالي %s. سيبه شغال في الخلفية.",
+	return fmt.Sprintf("تقدير: %d مشهد، الفيديو حوالي %s، والرندر هنا هياخد على الأقل %s. سيبه شغال في الخلفية.",
 		len(scenes), roughTime(video), roughTime(secs))
 }
 

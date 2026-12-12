@@ -93,6 +93,7 @@ type Store struct {
 	queue    chan *Project
 	bulk     bulkState
 	hw       hwState // hardware-encoder test result
+	tr       *translator
 }
 
 func OpenStore(dir string) (*Store, error) { return openStore(dir, true) }
@@ -106,6 +107,7 @@ func openStore(dir string, startWorker bool) (*Store, error) {
 	}
 	os.MkdirAll(filepath.Join(dir, "cache"), 0o755)
 	st := &Store{dir: dir, Settings: loadSettings(dir), Projects: map[string]*Project{}}
+	st.tr = newTranslator(filepath.Join(dir, "cache"))
 	entries, _ := os.ReadDir(filepath.Join(dir, "projects"))
 	for _, e := range entries {
 		if !e.IsDir() {
