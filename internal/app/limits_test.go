@@ -10,8 +10,8 @@ func TestProjectBodyCap(t *testing.T) {
 	st, h := newTestServer(t)
 	before := len(st.Projects)
 	huge := `{"title":"x","script":"` + strings.Repeat("a", 2<<20) + `"}`
-	if rec := call(h, "POST", "/api/projects", huge); rec.Code != 400 {
-		t.Fatalf("a 2MB script body must be refused, got %d", rec.Code)
+	if rec := call(h, "POST", "/api/projects", huge); rec.Code != 413 {
+		t.Fatalf("a 2MB script body must be refused with 413, got %d: %s", rec.Code, rec.Body.String())
 	}
 	if len(st.Projects) != before {
 		t.Fatal("a refused body must not create a project")

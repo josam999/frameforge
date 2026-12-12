@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
@@ -151,7 +152,16 @@ func NewServer(st *Store) http.Handler {
 			Template string `json:"template"`
 			Preset   string `json:"preset"`
 		}
-		if err := decode(r, &in); err != nil || in.Script == "" {
+		if err := decode(r, &in); err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				http.Error(w, "the request body is larger than 1 MB: put the script in a file and use the watch folder", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, "could not read the request: "+err.Error(), 400)
+			return
+		}
+		if strings.TrimSpace(in.Script) == "" {
 			http.Error(w, "a script is required", 400)
 			return
 		}

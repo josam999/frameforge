@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Watch folder: drop a script file (.txt or .md) into a folder and the app
@@ -67,7 +68,11 @@ func (st *Store) watchTick() ([]string, error) {
 			moveWatchFile(full, failed)
 			continue
 		}
-		script := strings.TrimSpace(string(raw))
+		if !utf8.Valid(raw) { // not a text file: do not turn mojibake into a video
+			moveWatchFile(full, failed)
+			continue
+		}
+		script := cleanText(string(raw))
 		if script == "" {
 			moveWatchFile(full, failed)
 			continue

@@ -171,6 +171,7 @@ function renderProject(p) {
 
   const sc = $("#p-scenes");
   sc.innerHTML = "";
+  // (the cards below are built from a template, so their controls carry aria-labels)
   (p.scenes || []).forEach((s, i) => {
     const d = document.createElement("div");
     d.className = "scene";
@@ -182,7 +183,7 @@ function renderProject(p) {
     d.innerHTML = `<div class="media">${media}</div>
       <div>
         <div class="num"><b>مشهد ${i + 1}</b>${s.duration ? `<span>${s.duration.toFixed(1)} ث</span>` : ""}</div>
-        <textarea class="text-edit" rows="2"></textarea>
+        <textarea class="text-edit" rows="2" aria-label="نص المشهد"></textarea>
         <div class="row">
           <button class="btn small secondary text-save">${icon("save", "ic ic-sm")} حفظ النص</button>
           <button class="btn small secondary icon-only up" title="فوق">${icon("arrow-up", "ic ic-sm")}</button>
@@ -191,19 +192,19 @@ function renderProject(p) {
           <button class="btn small secondary del">${icon("trash", "ic ic-sm")} حذف</button>
         </div>
         <div class="row">
-          <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
+          <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)" aria-label="كلمات البحث للمشهد">
           <button class="btn small secondary kw-save">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
         </div>
         <div class="row">
-          <input class="voice" list="voice-list" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
+          <input class="voice" list="voice-list" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)" aria-label="معرّف الصوت لهذا المشهد">
           <button class="btn small secondary voice-save">${icon("mic", "ic ic-sm")} حفظ الصوت</button>
         </div>
         <div class="row">
-          <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)">
+          <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)" aria-label="مدة المشهد بالثواني">
           <button class="btn small secondary len-save">${icon("clock", "ic ic-sm")} حفظ المدة</button>
         </div>
         <div class="row">
-          <input class="own-media" type="file" accept="video/*,image/*">
+          <input class="own-media" type="file" accept="video/*,image/*" aria-label="ملف من جهازك لهذا المشهد">
           <button class="btn small secondary own-save">${icon("upload", "ic ic-sm")} استخدم ملفي</button>
         </div>
       </div>`;
@@ -605,6 +606,33 @@ $("#music-delete").onclick = async () => {
 };
 
 // The switch captions end with (شغال) or (مقفول); keep them true to the switch.
+// A <label> next to an input is not a label for it until it is associated, and
+// a screen reader then announces 50 nameless fields on the settings page.
+function linkFieldLabels(root) {
+  (root || document).querySelectorAll(".field").forEach((f) => {
+    const lab = f.querySelector(":scope > label");
+    const ctl = f.querySelector("input:not([type=hidden]), select, textarea");
+    if (!lab || !ctl) return;
+    if (!ctl.id) ctl.id = "fld-" + Math.random().toString(36).slice(2, 9);
+    if (!lab.htmlFor) lab.htmlFor = ctl.id;
+    if (!ctl.getAttribute("aria-label") && !(ctl.labels && ctl.labels.length)) {
+      ctl.setAttribute("aria-label", lab.textContent.trim());
+    }
+  });
+}
+
+// The switch checkboxes sit inside a <label> that holds only the slider, so a
+// screen reader has no name for them; take it from the row's own text.
+function labelSwitches(root) {
+  (root || document).querySelectorAll(".switchrow").forEach((row) => {
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (!cb || cb.getAttribute("aria-label")) return;
+    const text = (row.querySelector("strong, div") || {}).textContent || "";
+    const name = text.replace(/\((شغال|مقفول)\)/, "").trim().slice(0, 80);
+    if (name) cb.setAttribute("aria-label", name);
+  });
+}
+
 function syncSwitchLabels() {
   document.querySelectorAll(".switchrow").forEach((row) => {
     const cb = row.querySelector("input[type=checkbox]");
@@ -629,6 +657,8 @@ async function loadSettings() {
     else el.value = s[k] ?? "";
   });
   syncSwitchLabels();
+  linkFieldLabels();
+  labelSwitches();
   loadHW(false);
 }
 
@@ -666,7 +696,19 @@ $("#save-settings").onclick = async () => {
 
 $("#new-project-btn").onclick = () => { loadStyles(); show("new"); };
 
+// A hash change (back button, bookmark, a hand-edited URL) must open the view
+// it names; before this the address bar changed and nothing else did.
+window.addEventListener("hashchange", async () => {
+  const h = location.hash.replace("#", "");
+  if (h === "settings") { await loadSettings(); show("settings"); }
+  else if (h === "new") { loadStyles(); show("new"); }
+  else if (h.startsWith("project=")) openProject(h.slice(8));
+  else { await loadProjects(); show("projects"); }
+});
+
 // initial route
+linkFieldLabels();
+labelSwitches();
 (async () => {
   try { await loadStyles(); } catch (e) { /* styles are optional */ }
   const h = location.hash.replace("#", "");

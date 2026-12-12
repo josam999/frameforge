@@ -6,8 +6,10 @@ import (
 	"frameforge/internal/ffx"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Scene is one beat of the video: its line of script, the stock-footage
@@ -149,11 +151,24 @@ func (st *Store) update(p *Project, fn func()) {
 	st.saveProjectLocked(p)
 }
 
+// cleanText drops control characters (a NUL from a file that is not UTF-8
+// would otherwise reach the narration text, the subtitle file and the ffmpeg
+// filter graph) and trims the result.
+func cleanText(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '\n' || r == '\t' || r == '\r' || !unicode.IsControl(r) {
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
 func (st *Store) newProject(title, script string) (*Project, error) {
 	p := &Project{
 		ID:        ffx.RandID(),
-		Title:     title,
-		Script:    script,
+		Title:     cleanText(title),
+		Script:    cleanText(script),
 		CreatedAt: time.Now(),
 		Status:    "draft",
 		dir:       filepath.Join(st.dir, "projects", ffx.RandID()),
