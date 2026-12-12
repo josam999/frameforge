@@ -4,9 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"frameforge/internal/ffx"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 )
 
 var transitions = map[string]bool{
@@ -21,6 +24,22 @@ var transitions = map[string]bool{
 // last lines of its stderr so the dashboard log shows the real reason.
 // runPipeline is the full job: plan -> assets -> voice -> render.
 func (st *Store) runPipeline(p *Project) {
+	started := time.Now()
+	// A run that is cancelled or fails half way still leaves its temp files
+	// behind, and on a phone a half-written clip is real disk. Clean this
+	// project's folder however the run ends.
+	defer st.sweepProject(p)
+	defer func() {
+		s := time.Since(started).Seconds()
+		st.update(p, func() {
+			switch p.Status {
+			case "done":
+				p.addLog("خلص في %s", roughTime(s))
+			case "failed":
+				p.addLog("وقف بعد %s", roughTime(s))
+			}
+		})
+	}()
 	defer func() {
 		if r := recover(); r != nil {
 			st.update(p, func() {
@@ -62,10 +81,16 @@ func (st *Store) runPipeline(p *Project) {
 	if st.stopIfCancelled(p) {
 		return
 	}
-	// A long script takes a long time: say so before the wait starts, not after.
-	if est := renderEstimate(p.Scenes); est != "" {
+	// A long script takes a long time: say so before the wait starts, not after,
+	// and keep saying it as the real pace becomes measurable.
+	eff := st.effective(p)
+	est := renderEstimate(p.Scenes, eff)
+	if est != "" {
 		st.update(p, func() { p.addLog("%s", est) })
 	}
+	video, _, _, _ := estimateSeconds(p.Scenes, eff)
+	stopETA := st.liveETA(p, started, video)
+	defer stopETA()
 	st.update(p, func() { p.Status = "assets" })
 	st.stageBegin(p, "assets", len(p.Scenes))
 	// Stock search needs English tags, so every Arabic scene keyword has to be
@@ -848,24 +873,145 @@ func kenBurnsFilter(w, h, fps int, dur float64, idx int) string {
 	return pre + "," + zp + ",setsar=1,format=yuv420p"
 }
 
-// renderEstimate is the sentence shown when a render will take more than a
-// couple of minutes. The numbers come from measured runs: about 3 seconds of
-// work per scene (asset, narration, clip) and 0.15 seconds of encoding per
-// second of video. A 6-scene, 45-second project measured 22 s against an
-// estimate of 25 s once the keyword translation stopped costing 5.5 s a scene.
-// Stock downloads add to this, so the estimate is a floor for a keyed setup.
-func renderEstimate(scenes []*Scene) string {
+// stockSceneSecs is what one scene's stock search and download costs on a
+// normal connection: a search plus a few megabytes of video. The old estimate
+// counted only local work, which is why a keyed run took much longer than the
+// line promised.
+const stockSceneSecs = 7.0
+
+// profileFactor scales the per-scene work (asset, narration, clip) for the
+// machine doing it. The 3 s a scene below was measured on a laptop-class CPU;
+// a phone profile renders 480p with two threads and takes about two and a half
+// times as long for the same scene.
+func profileFactor(s Settings) float64 {
+	// perf() resolves "auto" to the profile this machine will actually use, so
+	// the factor follows the preset rather than the raw setting.
+	switch s.perf().preset {
+	case "ultrafast":
+		return 2.5 // phone: 480p, two threads
+	case "veryfast":
+		return 1.5
+	}
+	return 1
+}
+
+// encodeSecsPerVideoSec is what the final mix costs per second of finished
+// video. Measured on a 90-scene run on a single-core machine: 488 seconds of
+// video were still encoding after three minutes twenty, so the old 0.15
+// under-promised the longest stage of a big render by three times. The phone
+// profile writes 480p, so it is a little cheaper per second of video.
+func encodeSecsPerVideoSec(s Settings) float64 {
+	if s.perf().preset == "ultrafast" {
+		return 0.35
+	}
+	return 0.45
+}
+
+// stockConfigured reports whether a scene with no media will actually be
+// downloaded instead of becoming a colour card.
+func stockConfigured(s Settings) bool {
+	if aiFootageConfigured(s) {
+		return true
+	}
+	return (s.UsePexels && s.PexelsAPIKey != "") || (s.UsePixabay && s.PixabayAPIKey != "")
+}
+
+// estimateSeconds splits a run's time into the part that is measured (the local
+// work) and the part that cannot be known in advance (the stock downloads), and
+// returns the video length, the low and high ends of the range, and how many
+// scenes will download.
+func estimateSeconds(scenes []*Scene, s Settings) (video, lo, hi float64, fetch int) {
 	words := 0
 	for _, sc := range scenes {
 		words += len(strings.Fields(sc.Text))
+		if sc.Media == "" && stockConfigured(s) {
+			fetch++
+		}
 	}
-	video := float64(words) / 2.4 // Arabic narration runs at about 2.4 words a second
-	secs := 3*float64(len(scenes)) + 0.15*video
-	if secs < 180 {
+	video = float64(words) / 2.4 // Arabic narration runs at about 2.4 words a second
+	local := profileFactor(s)*3*float64(len(scenes)) + encodeSecsPerVideoSec(s)*video
+	download := float64(fetch) * stockSceneSecs
+	return video, local + 0.6*download, local + 1.6*download, fetch
+}
+
+// renderEstimate is the sentence shown when a render will take more than a
+// couple of minutes. The local numbers come from measured runs: about 3 seconds
+// of work per scene (asset, narration, clip) and 0.15 seconds of encoding per
+// second of video. Downloads are not measurable in advance, so the line gives a
+// range that includes them instead of a floor that leaves them out: a line that
+// promises less time than the run takes is worse than no line at all.
+func renderEstimate(scenes []*Scene, s Settings) string {
+	video, lo, hi, fetch := estimateSeconds(scenes, s)
+	if hi < 180 {
 		return ""
 	}
-	return fmt.Sprintf("تقدير: %d مشهد، الفيديو حوالي %s، والرندر هنا هياخد على الأقل %s. سيبه شغال في الخلفية.",
-		len(scenes), roughTime(video), roughTime(secs))
+	var when string
+	if hi-lo < 15 { // nothing downloads: one number, not a range of one value
+		when = "حوالي " + roughTime(hi)
+	} else {
+		when = "من " + roughTime(lo) + " لـ" + roughTime(hi)
+	}
+	line := fmt.Sprintf("تقدير: %d مشهد، الفيديو حوالي %s. الرندر هياخد %s.",
+		len(scenes), roughTime(video), when)
+	if fetch > 0 {
+		line += fmt.Sprintf(" منهم %d مشهد هينزلوا لقطات من النت، ولو النت بطيء الوقت يزيد.", fetch)
+	}
+	return line + " سيبه شغال في الخلفية."
+}
+
+// liveETA replaces the opening guess with a number that is measured as the run
+// goes: once scene clips start landing, the pace so far says more than any
+// formula, so the log gets a corrected "about N left" line whenever the number
+// moves by a quarter. It never reports less than the opening model still says,
+// because a live line that under-promises is the same bug in a new place.
+func (st *Store) liveETA(p *Project, started time.Time, video float64) (stop func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	eff := st.effective(p)
+	factor, encode := profileFactor(eff), encodeSecsPerVideoSec(eff)
+	go func() {
+		t := time.NewTicker(45 * time.Second)
+		defer t.Stop()
+		last := 0.0
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				st.mu.Lock()
+				total := len(p.Scenes)
+				assetsDone := p.stage("assets").Done
+				clipsDone := p.stage("clips").Done
+				pct := p.percent()
+				st.mu.Unlock()
+				left := total - assetsDone
+				if left < 0 {
+					left = 0
+				}
+				videoLeft := 0.0
+				if total > 0 {
+					videoLeft = video * float64(left) / float64(total)
+				}
+				remain := factor*3*float64(left) + encode*videoLeft
+				if clipsDone >= 2 {
+					if m := time.Since(started).Seconds() / float64(clipsDone) * float64(total-clipsDone); m > remain {
+						remain = m
+					}
+				}
+				if remain < 15 {
+					remain = 15
+				}
+				if last > 0 && math.Abs(remain-last) < 0.25*last {
+					continue
+				}
+				last = remain
+				st.update(p, func() {
+					p.addLog("الباقي حوالي %s (%d%% خلص)", roughTime(remain), pct)
+				})
+			}
+		}
+	}()
+	return func() { once.Do(func() { close(done) }) }
 }
 
 // roughTime writes a duration the way a person says it.

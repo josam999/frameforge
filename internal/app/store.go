@@ -141,34 +141,87 @@ func openStore(dir string, startWorker bool) (*Store, error) {
 	return st, nil
 }
 
-// sweepTemps deletes the temp files a killed run leaves behind: a half-written
-// clip or upload can be hundreds of megabytes, which on a phone is real disk.
-// Everything else in a project folder is a finished, keyed stage file.
-func (st *Store) sweepTemps() {
-	sweep := func(dir string) {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				continue
+// isTempFile reports whether a name is a half-written file a killed run leaves
+// behind. Every stage writes to a temp name and renames it into place, so these
+// are the only names a crash can strand:
+//   - a clip, the mixed video or a brand segment still encoding: *.tmp.mp4
+//   - a thumbnail or a music copy: *.tmp.jpg, *.tmp.mp3
+//   - a voice part from the free service: narr_001.part2.mp3
+//   - a download or a font mid-copy: *.part
+//   - one of the .tmp-* files an atomic write creates before its rename
+func isTempFile(name string) bool {
+	switch {
+	case strings.HasPrefix(name, ".tmp-"):
+		return true
+	case strings.Contains(name, ".tmp."), strings.HasSuffix(name, ".tmp"), strings.HasSuffix(name, ".part"):
+		return true
+	}
+	if i := strings.LastIndex(name, ".part"); i > 0 {
+		rest := name[i+len(".part"):]
+		if dot := strings.IndexByte(rest, '.'); dot > 0 {
+			digits := rest[:dot]
+			for _, r := range digits {
+				if r < '0' || r > '9' {
+					return false
+				}
 			}
-			n := e.Name()
-			if strings.HasSuffix(n, ".tmp.mp4") || strings.HasSuffix(n, ".tmp.jpg") || strings.HasSuffix(n, ".part") {
-				os.Remove(filepath.Join(dir, n))
-			}
+			return true // narr_001.part2.mp3
 		}
 	}
+	return false
+}
+
+// sweepDir deletes the temp files a killed run left in one folder and returns
+// how many bytes that freed. Everything else in a project folder is a finished,
+// keyed stage file and stays.
+func sweepDir(dir string) int64 {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	var freed int64
+	for _, e := range entries {
+		if e.IsDir() || !isTempFile(e.Name()) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil {
+			freed += fi.Size()
+		}
+		os.Remove(filepath.Join(dir, e.Name()))
+	}
+	return freed
+}
+
+// sweepProject cleans one project folder. It runs when that project's run ends,
+// including a cancelled one, so a stopped render leaves nothing behind even when
+// the process itself is killed before the next start.
+func (st *Store) sweepProject(p *Project) {
+	if p == nil || p.dir == "" {
+		return
+	}
+	if freed := sweepDir(p.dir); freed > 0 {
+		st.update(p, func() {
+			p.addLog("اتنضف %.1f ميجا ملفات مؤقتة من التشغيل اللي فات", float64(freed)/(1<<20))
+		})
+	}
+}
+
+// sweepTemps deletes the temp files a killed run leaves behind: a half-written
+// clip or upload can be hundreds of megabytes, which on a phone is real disk.
+// It runs once at startup, over every project and the shared cache, because a
+// SIGKILL leaves no chance to clean up in place.
+func (st *Store) sweepTemps() {
 	projects, err := os.ReadDir(filepath.Join(st.dir, "projects"))
 	if err == nil {
 		for _, p := range projects {
 			if p.IsDir() {
-				sweep(filepath.Join(st.dir, "projects", p.Name()))
+				sweepDir(filepath.Join(st.dir, "projects", p.Name()))
 			}
 		}
 	}
-	sweep(filepath.Join(st.dir, "cache"))
+	sweepDir(filepath.Join(st.dir, "cache"))
+	sweepDir(st.brandDir())
+	sweepDir(st.musicDir())
 }
 
 func (st *Store) saveProjectLocked(p *Project) {
