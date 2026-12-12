@@ -1,6 +1,7 @@
 package app
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"frameforge/internal/ffx"
@@ -220,6 +221,19 @@ func (t *translator) prefetch(keywords []string) (fetched int, failed map[string
 	return n, failed
 }
 
+// translateClient is HTTP/1.1 only. Go's HTTP/2 client is refused with 429 by
+// translate.googleapis.com for every request while curl over HTTP/2 is served
+// normally, so the fix for "Google is rate-limiting us" was the protocol, not a
+// pool. Measured: 429 in 260-500 ms over HTTP/2, 200 in 60-80 ms over HTTP/1.1.
+var translateClient = &http.Client{
+	Timeout: 20 * time.Second,
+	Transport: &http.Transport{
+		TLSClientConfig:   &tls.Config{},
+		ForceAttemptHTTP2: false,
+		TLSNextProto:      map[string]func(string, *tls.Conn) http.RoundTripper{},
+	},
+}
+
 // translateEndpoint is a variable so a test can point it at its own server.
 var translateEndpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q="
 
@@ -229,7 +243,7 @@ func googleTranslate(text string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	resp, err := ffx.HTTPDo(req)
+	resp, err := translateClient.Do(req)
 	if err != nil {
 		return "", err
 	}
