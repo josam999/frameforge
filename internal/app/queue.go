@@ -33,7 +33,7 @@ func (st *Store) enqueue(p *Project) error {
 	st.mu.Lock()
 	if isWorking(p.Status) {
 		st.mu.Unlock()
-		return errors.New("شغال أو في الطابور بالفعل")
+		return errors.New("المشروع شغال أو في الطابور بالفعل: استنى يخلص أو الغيه")
 	}
 	p.Status, p.Error = "queued", ""
 	p.addLog("added to queue")
@@ -43,8 +43,8 @@ func (st *Store) enqueue(p *Project) error {
 	case st.queue <- p:
 		return nil
 	default:
-		st.update(p, func() { p.Status, p.Error = "draft", "الطابور مليان" })
-		return errors.New("الطابور مليان")
+		st.update(p, func() { p.Status, p.Error = "draft", "الطابور مليان: استنى شوية وجرب تاني" })
+		return errors.New("الطابور مليان: استنى شوية وجرب تاني")
 	}
 }
 

@@ -159,7 +159,7 @@ func NewServer(st *Store) http.Handler {
 				http.Error(w, "الطلب أكبر من 1 ميجا: حط السكريبت في ملف واستخدم مجلد المراقبة", http.StatusRequestEntityTooLarge)
 				return
 			}
-			http.Error(w, "مش قادر أقرا الطلب: "+err.Error(), 400)
+			http.Error(w, "مش قادر أقرا الطلب: حدّث الصفحة وجرب تاني ("+err.Error()+")", 400)
 			return
 		}
 		if strings.TrimSpace(in.Script) == "" {
@@ -191,7 +191,7 @@ func NewServer(st *Store) http.Handler {
 		p, ok := st.Projects[r.PathValue("id")]
 		if !ok {
 			st.mu.Unlock()
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Warning: p.Warning, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff, Stages: p.stageViews(), Percent: p.percent()}
@@ -218,7 +218,7 @@ func NewServer(st *Store) http.Handler {
 		p, ok := st.Projects[r.PathValue("id")]
 		if !ok {
 			st.mu.Unlock()
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Unlock()
@@ -235,7 +235,7 @@ func NewServer(st *Store) http.Handler {
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
 			st.mu.Unlock()
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		sc := p.Scenes[i] // stable *Scene, taken under the lock
@@ -267,7 +267,7 @@ func NewServer(st *Store) http.Handler {
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
 			st.mu.Unlock()
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Unlock()
@@ -291,7 +291,7 @@ func NewServer(st *Store) http.Handler {
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
 			st.mu.Unlock()
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Unlock()
@@ -333,7 +333,7 @@ func NewServer(st *Store) http.Handler {
 			Items []batchItem `json:"items"`
 		}
 		if err := decode(r, &in); err != nil || len(in.Items) == 0 {
-			http.Error(w, "مفيش سكريبتات في الدفعة", 400)
+			http.Error(w, "مفيش سكريبتات في الدفعة: اكتب سكريبت واحد على الأقل", 400)
 			return
 		}
 		if len(in.Items) > maxBatchItems {
@@ -351,14 +351,14 @@ func NewServer(st *Store) http.Handler {
 	mux.HandleFunc("GET /files/{id}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		name := path.Base(r.PathValue("name")) // no traversal
 		if !servableFile(name) {               // project.json, stage keys and scripts stay private
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Lock()
 		p, ok := st.Projects[r.PathValue("id")]
 		st.mu.Unlock()
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		http.ServeFile(w, r, filepath.Join(p.dir, name))

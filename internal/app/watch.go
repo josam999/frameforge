@@ -189,7 +189,7 @@ func registerWatchRoutes(mux *http.ServeMux, st *Store) {
 				return
 			}
 			if err := os.MkdirAll(abs, 0o755); err != nil {
-				http.Error(w, "مش قادر أستخدم المجلد ده: "+err.Error(), 400)
+				http.Error(w, "مش قادر أستخدم المجلد ده: اختار مجلد تاني عندك صلاحية كتابة فيه ("+err.Error()+")", 400)
 				return
 			}
 			dir = abs

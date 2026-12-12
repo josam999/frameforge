@@ -63,10 +63,10 @@ func (st *Store) saveMusic(name string, r io.Reader) (string, error) {
 	n, err := io.Copy(f, io.LimitReader(r, maxMusicBytes+1))
 	f.Close()
 	if err == nil && n > maxMusicBytes {
-		err = fmt.Errorf("الملف أكبر من %d ميجا", maxMusicBytes>>20)
+		err = fmt.Errorf("الملف أكبر من %d ميجا: اضغطه أو قصّه الأول وجرب تاني", maxMusicBytes>>20)
 	}
 	if err == nil && n == 0 {
-		err = errors.New("الملف فاضي")
+		err = errors.New("الملف فاضي: اختار ملف فيه محتوى")
 	}
 	if err != nil {
 		os.Remove(tmp)

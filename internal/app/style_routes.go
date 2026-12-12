@@ -19,7 +19,7 @@ func registerStyleRoutes(mux *http.ServeMux, st *Store) {
 			ProjectID string `json:"project_id"`
 		}
 		if decode(r, &in) != nil {
-			http.Error(w, "طلب غلط", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		var s Style
@@ -47,7 +47,7 @@ func registerStyleRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/style", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		var in struct {
@@ -55,7 +55,7 @@ func registerStyleRoutes(mux *http.ServeMux, st *Store) {
 			Preset   string `json:"preset"`
 		}
 		if decode(r, &in) != nil {
-			http.Error(w, "طلب غلط", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		s, err := st.styleFor(strings.TrimSpace(in.Template), strings.TrimSpace(in.Preset))

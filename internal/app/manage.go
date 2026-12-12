@@ -99,7 +99,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 	project := func(w http.ResponseWriter, r *http.Request) (*Project, bool) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 		}
 		return p, ok
 	}
@@ -152,7 +152,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 		n := len(p.Scenes)
 		st.mu.Unlock()
 		if err != nil || i < 0 || i >= n {
-			http.Error(w, "المشهد مش موجود", 404)
+			http.Error(w, "المشهد مش موجود: حدّث الصفحة (F5) وجرب تاني", 404)
 			return 0, false
 		}
 		return i, true

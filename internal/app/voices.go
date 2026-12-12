@@ -112,7 +112,7 @@ const maxVoiceSample = 25 << 20
 func cloneVoice(key, name, filename string, sample io.Reader) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", errors.New("give the voice a name")
+		return "", errors.New("اكتب اسم للصوت الأول")
 	}
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
@@ -126,7 +126,7 @@ func cloneVoice(key, name, filename string, sample io.Reader) (string, error) {
 		return "", err
 	}
 	if n == 0 {
-		return "", errors.New("empty recording")
+		return "", errors.New("التسجيل فاضي: سجّل تاني")
 	}
 	if n > maxVoiceSample {
 		return "", fmt.Errorf("recording is larger than %d MB", maxVoiceSample>>20)
@@ -140,7 +140,7 @@ func cloneVoice(key, name, filename string, sample io.Reader) (string, error) {
 		ID string `json:"voice_id"`
 	}
 	if json.Unmarshal(b, &r) != nil || r.ID == "" {
-		return "", errors.New("elevenlabs did not return a voice id")
+		return "", errors.New("ElevenLabs مردّش بمعرّف صوت: جرب تاني")
 	}
 	return r.ID, nil
 }
@@ -268,7 +268,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 			Model string `json:"model"`
 		}
 		if err := decode(r, &in); err != nil {
-			http.Error(w, "طلب غلط", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		in.Model = strings.TrimSpace(in.Model)
@@ -280,7 +280,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 					ok = ok || x.ID == in.Model
 				}
 				if err == nil && !ok {
-					http.Error(w, "المفتاح ده مش بيدعم الموديل ده", 400)
+					http.Error(w, "المفتاح ده مش بيدعم الموديل ده: اختار موديل تاني في الإعدادات", 400)
 					return
 				}
 			}
@@ -311,7 +311,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 		} else {
 			if _, ok := langByCode(in.Lang); !ok {
 				st.mu.Unlock()
-				http.Error(w, "اللغة دي مش مدعومة", 400)
+				http.Error(w, "اللغة دي مش مدعومة: اختار لغة من القايمة", 400)
 				return
 			}
 			if st.Settings.VoicesByLang == nil {

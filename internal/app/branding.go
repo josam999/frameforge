@@ -264,7 +264,7 @@ func registerBrandRoutes(mux *http.ServeMux, st *Store) {
 		n, err := io.Copy(f, io.LimitReader(r.Body, maxBrandBytes+1))
 		f.Close()
 		if err == nil && (n == 0 || n > maxBrandBytes) {
-			err = errors.New("file is empty or larger than 200 MB")
+			err = errors.New("الملف فاضي أو أكبر من 200 ميجا: اختار ملف أصغر")
 		}
 		if err == nil { // must be real media
 			// decode the first second: a file with only the right extension fails here
@@ -309,7 +309,7 @@ func registerBrandRoutes(mux *http.ServeMux, st *Store) {
 		case "outro":
 			f = &b.Outro
 		default:
-			http.Error(w, "نوع مش معروف", 400)
+			http.Error(w, "نوع مش معروف: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		if *f != "" {
@@ -322,7 +322,7 @@ func registerBrandRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/brand", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		var in struct {

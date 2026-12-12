@@ -43,7 +43,7 @@ func (st *Store) attachMedia(p *Project, i int, name string, r io.Reader) error 
 	}
 	if i < 0 || i >= len(p.Scenes) {
 		st.mu.Unlock()
-		return errors.New("المشهد مش موجود")
+		return errors.New("المشهد مش موجود: حدّث الصفحة (F5) وجرب تاني")
 	}
 	sc := p.Scenes[i]
 	if sc.ID == "" {
@@ -60,14 +60,14 @@ func (st *Store) attachMedia(p *Project, i int, name string, r io.Reader) error 
 	n, err := io.Copy(f, io.LimitReader(r, maxUploadMedia+1))
 	f.Close()
 	if err == nil && n > maxUploadMedia {
-		err = fmt.Errorf("الملف أكبر من %d ميجا", maxUploadMedia>>20)
+		err = fmt.Errorf("الملف أكبر من %d ميجا: اضغطه أو قصّه الأول وجرب تاني", maxUploadMedia>>20)
 	}
 	if err == nil && n == 0 {
-		err = errors.New("الملف فاضي")
+		err = errors.New("الملف فاضي: اختار ملف فيه محتوى")
 	}
 	if err == nil && kind == "video" {
 		if _, perr := ffx.ProbeDuration(tmp); perr != nil {
-			err = errors.New("مش قادر أقرا الفيديو ده")
+			err = errors.New("مش قادر أقرا الفيديو ده: اتأكد إنه ملف سليم (mp4 أو mov) وجرب تاني")
 		}
 	}
 	if err != nil {
@@ -91,12 +91,12 @@ func registerUploadRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/scenes/{i}/media", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		var i int
 		if _, err := fmt.Sscanf(r.PathValue("i"), "%d", &i); err != nil {
-			http.Error(w, "مشهد غلط", 400)
+			http.Error(w, "رقم المشهد غلط: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		if err := st.attachMedia(p, i, r.URL.Query().Get("name"), r.Body); err != nil {

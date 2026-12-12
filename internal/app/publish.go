@@ -292,13 +292,13 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 				"response_type": {"code"}, "scope": {"video.upload"}, "state": {newState(p)}}
 			http.Redirect(w, r, ttAuthURL+"?"+q.Encode(), http.StatusFound)
 		default:
-			http.Error(w, "خدمة مش معروفة", 404)
+			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)
 		}
 	})
 	mux.HandleFunc("GET /api/publish/{provider}/callback", func(w http.ResponseWriter, r *http.Request) {
 		p := r.PathValue("provider")
 		if p != "youtube" && p != "tiktok" {
-			http.Error(w, "خدمة مش معروفة", 404)
+			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)
 			return
 		}
 		if !takeState(r.URL.Query().Get("state"), p) {
@@ -307,7 +307,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		}
 		code := r.URL.Query().Get("code")
 		if code == "" {
-			http.Error(w, "الربط اتلغى", 400)
+			http.Error(w, "الربط اتلغى: جرب تربط تاني من الإعدادات", 400)
 			return
 		}
 		s := snap()
@@ -339,7 +339,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/publish/{provider}", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Lock()
@@ -401,7 +401,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			st.update(p, func() { p.addLog("published to Instagram: %s", link) })
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		default:
-			http.Error(w, "خدمة مش معروفة", 404)
+			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)
 		}
 	})
 }

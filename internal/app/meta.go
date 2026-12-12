@@ -106,6 +106,7 @@ func (st *Store) makeMeta(p *Project, s Settings, out string, total float64) {
 	title, script := p.Title, p.Script
 	scenes := append([]*Scene(nil), p.Scenes...)
 	st.mu.Unlock()
+	st.update(p, func() { p.addLog("post pack: writing the title, description and hashtags") })
 	var m Meta
 	ok := false
 	if s.UseGemini && s.GeminiAPIKey != "" {
@@ -157,7 +158,7 @@ func registerMetaRoutes(mux *http.ServeMux, st *Store) {
 		id := r.PathValue("id")
 		st.mu.Unlock()
 		if !ok {
-			http.Error(w, "مش موجود", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		if m == nil {

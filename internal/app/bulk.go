@@ -75,7 +75,7 @@ func registerBulkRoutes(mux *http.ServeMux, st *Store) {
 		on := st.Settings.BulkTopics
 		st.mu.Unlock()
 		if !on {
-			http.Error(w, "خيار قايمة الأفكار مقفول (الإعدادات)", 403)
+			http.Error(w, "خيار قايمة الأفكار مقفول: شغّله من الإعدادات الأول", 403)
 			return
 		}
 		var in struct {
@@ -83,7 +83,7 @@ func registerBulkRoutes(mux *http.ServeMux, st *Store) {
 			Language string   `json:"language"`
 		}
 		if err := decode(r, &in); err != nil {
-			http.Error(w, "طلب غلط", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		var topics []string
@@ -105,7 +105,7 @@ func registerBulkRoutes(mux *http.ServeMux, st *Store) {
 			return
 		}
 		if !st.startBulk(topics, lang, bulkGap) {
-			http.Error(w, "فيه دفعة أفكار شغالة بالفعل", 409)
+			http.Error(w, "فيه دفعة أفكار شغالة بالفعل: استنى تخلص أو دوس وقّف", 409)
 			return
 		}
 		writeJSON(w, map[string]interface{}{"started": len(topics)})

@@ -52,7 +52,7 @@ func (st *Store) runPipeline(p *Project) {
 		})
 	}
 	if len(p.Scenes) == 0 {
-		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "مفيش مشاهد" })
+		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "مفيش مشاهد: اكتب جملة واحدة على الأقل في السكريبت" })
 		return
 	}
 
@@ -118,16 +118,21 @@ func (st *Store) runPipeline(p *Project) {
 	}
 	st.finishUsage(p, out)
 	st.update(p, func() {
-		p.Status = "done"
 		if p.voiceFailed > 0 {
 			p.Warning = fmt.Sprintf("%d of %d scenes have no narration (silent): check the voice settings and keys, then run again", p.voiceFailed, len(p.Scenes))
 			p.addLog("warning: %s", p.Warning)
 		}
 		p.Output = out
-		p.addLog("done: %s", out)
 	})
 	total, _ := ffx.ProbeDuration(filepath.Join(p.dir, out))
+	// the post pack and the other formats are part of finishing: the project only
+	// reads as done once they exist, so a finished-looking project always has its meta
 	st.afterDone(p, filepath.Join(p.dir, out), total)
+	st.update(p, func() {
+		p.markActive("done")
+		p.Status = "done"
+		p.addLog("done: %s", out)
+	})
 }
 
 // makeWhoosh synthesizes the transition whoosh with ffmpeg.
