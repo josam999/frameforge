@@ -8,7 +8,8 @@ function show(view) {
   document.querySelectorAll("nav button").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === view));
   if (view !== "project" && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-  location.hash = view;
+  // the project view keeps its own hash (#project=<id>), set by openProject
+  if (view !== "project") location.hash = view;
 }
 
 document.querySelectorAll("nav button").forEach((b) =>
@@ -700,10 +701,11 @@ $("#new-project-btn").onclick = () => { loadStyles(); show("new"); };
 // it names; before this the address bar changed and nothing else did.
 window.addEventListener("hashchange", async () => {
   const h = location.hash.replace("#", "");
+  if (h === "project") return; // bare view name, no id: nothing to open
   if (h === "settings") { await loadSettings(); show("settings"); }
   else if (h === "new") { loadStyles(); show("new"); }
   else if (h.startsWith("project=")) openProject(h.slice(8));
-  else { await loadProjects(); show("projects"); }
+  else if (h === "" || h === "projects") { await loadProjects(); show("projects"); }
 });
 
 // initial route

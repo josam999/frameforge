@@ -6,13 +6,13 @@ bb.innerHTML = `<h2>اللوجو والانترو</h2>
   <p class="muted">اللوجو بيتحط على الفيديو، والانترو والآوتر بيتحطوا في الأول والآخر. الملفات دي بتتطبق على كل الفيديوهات.</p>
   <label><input type="checkbox" id="brand-on"> فعّل اللوجو والانترو</label>
   <div class="field"><label>اللوجو (صورة PNG أو JPG)</label>
-    <input type="file" id="brand-logo" accept="image/*">
+    <input type="file" id="brand-logo" accept="image/*" aria-label="ملف اللوجو">
     <div id="brand-logo-prev"></div></div>
   <div class="field"><label>الانترو (فيديو أو صورة)</label>
-    <input type="file" id="brand-intro" accept="video/*,image/*">
+    <input type="file" id="brand-intro" accept="video/*,image/*" aria-label="ملف الانترو">
     <div id="brand-intro-prev" class="muted"></div></div>
   <div class="field"><label>الآوتر (فيديو أو صورة)</label>
-    <input type="file" id="brand-outro" accept="video/*,image/*">
+    <input type="file" id="brand-outro" accept="video/*,image/*" aria-label="ملف الآوتر">
     <div id="brand-outro-prev" class="muted"></div></div>
   <div class="field"><label>مكان اللوجو</label>
     <select id="brand-pos">

@@ -131,11 +131,42 @@ func openStore(dir string, startWorker bool) (*Store, error) {
 		}
 		st.Projects[p.ID] = &p
 	}
+	st.sweepTemps()
 	st.queue = make(chan *Project, queueSize)
 	if startWorker {
 		st.startQueue()
 	}
 	return st, nil
+}
+
+// sweepTemps deletes the temp files a killed run leaves behind: a half-written
+// clip or upload can be hundreds of megabytes, which on a phone is real disk.
+// Everything else in a project folder is a finished, keyed stage file.
+func (st *Store) sweepTemps() {
+	sweep := func(dir string) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			n := e.Name()
+			if strings.HasSuffix(n, ".tmp.mp4") || strings.HasSuffix(n, ".tmp.jpg") || strings.HasSuffix(n, ".part") {
+				os.Remove(filepath.Join(dir, n))
+			}
+		}
+	}
+	projects, err := os.ReadDir(filepath.Join(st.dir, "projects"))
+	if err == nil {
+		for _, p := range projects {
+			if p.IsDir() {
+				sweep(filepath.Join(st.dir, "projects", p.Name()))
+			}
+		}
+	}
+	sweep(filepath.Join(st.dir, "cache"))
 }
 
 func (st *Store) saveProjectLocked(p *Project) {

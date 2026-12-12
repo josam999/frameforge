@@ -23,7 +23,7 @@ box.innerHTML = `<h2>الصوت (ElevenLabs)</h2>
   <h3>استنساخ صوتك</h3>
   <p class="muted">ارفع تسجيل واضح لصوتك (دقيقة أو أكتر، من غير موسيقى). الاستنساخ محتاج باقة مدفوعة.</p>
   <div class="field"><input type="text" id="clone-name" placeholder="اسم الصوت"></div>
-  <div class="row"><input type="file" id="clone-file" accept="audio/*"><button class="btn small secondary" id="clone-go">استنسخ</button></div>
+  <div class="row"><input type="file" id="clone-file" accept="audio/*" aria-label="ملف صوتي لاستنساخ الصوت"><button class="btn small secondary" id="clone-go">استنسخ</button></div>
   <datalist id="voice-list"></datalist>`;
 view.insertBefore(box, view.querySelector("#save-settings"));
 const q = (s) => box.querySelector(s);
