@@ -44,6 +44,7 @@ type projectView struct {
 	Title     string      `json:"title"`
 	Status    string      `json:"status"`
 	Error     string      `json:"error,omitempty"`
+	Warning   string      `json:"warning,omitempty"` // finished, but something needs a look
 	Log       []string    `json:"log,omitempty"`
 	Scenes    []sceneView `json:"scenes"`
 	OutputURL string      `json:"output_url,omitempty"`
@@ -193,7 +194,7 @@ func NewServer(st *Store) http.Handler {
 			http.Error(w, "not found", 404)
 			return
 		}
-		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff, Stages: p.stageViews(), Percent: p.percent()}
+		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Warning: p.Warning, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff, Stages: p.stageViews(), Percent: p.percent()}
 		for _, sc := range p.Scenes {
 			sv := sceneView{Text: sc.Text, Keywords: sc.Keywords, Duration: sc.Duration, MediaKind: sc.MediaKind, VoiceID: sc.VoiceID, Length: sc.Length,
 				Role: sc.Role, Pacing: sc.Pacing, CaptionMode: sc.CaptionMode, Transition: sc.Transition, Energy: sc.Energy, Emphasis: sc.Emphasis}

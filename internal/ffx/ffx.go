@@ -49,13 +49,29 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 		line := strings.TrimRight(string(t.buf[:i]), "\r")
 		if strings.TrimSpace(line) != "" {
 			t.lines = append(t.lines, line)
-			if len(t.lines) > 40 {
-				t.lines = t.lines[len(t.lines)-40:]
+			if len(t.lines) > 200 { // long enough to keep the first real error
+				t.lines = t.lines[len(t.lines)-200:]
 			}
 		}
 		t.buf = t.buf[i+1:]
 	}
 	return len(p), nil
+}
+
+// cause returns the line that names what went wrong, so a failed encode does
+// not report its own bitrate statistics as the reason. Empty when nothing
+// looks informative.
+func (t *tailBuffer) cause() string {
+	for i := len(t.lines) - 1; i >= 0; i-- {
+		l := strings.ToLower(t.lines[i])
+		for _, needle := range []string{"no space left", "disk quota", "permission denied", "read-only file system",
+			"invalid data", "no such file", "not found", "cannot", "error", "failed", "unable"} {
+			if strings.Contains(l, needle) {
+				return t.lines[i]
+			}
+		}
+	}
+	return ""
 }
 
 func (t *tailBuffer) lastLines(n int) string {
@@ -136,7 +152,11 @@ func runCtx(timeout time.Duration, onSecs func(float64), name string, args []str
 		if ctx.Err() != nil {
 			return fmt.Errorf("%s timed out after %s", name, timeout)
 		}
-		if msg := tb.lastLines(3); msg != "" {
+		msg := tb.cause()
+		if msg == "" {
+			msg = tb.lastLines(3)
+		}
+		if msg != "" {
 			return fmt.Errorf("%s: %w (%s)", name, err, msg)
 		}
 		return fmt.Errorf("%s: %w", name, err)

@@ -344,7 +344,9 @@ func (st *Store) render(p *Project) (string, error) {
 	}
 	var o renderOpts
 	out, err := st.renderOnce(p, o)
-	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() {
+	// Only a caption failure is worth a second pass: retrying anything else
+	// costs a full re-encode and blames the captions for a full disk.
+	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() && captionError(err) {
 		st.update(p, func() { p.addLog("styled captions failed (%v), retrying with classic captions", err) })
 		o.classic = true
 		out, err = st.renderOnce(p, o)
@@ -355,6 +357,19 @@ func (st *Store) render(p *Project) (string, error) {
 		out, err = st.renderOnce(p, o)
 	}
 	return out, err
+}
+
+// captionError reports whether an ffmpeg failure came from the styled
+// captions (libass, the ASS script, a font) rather than from the media, the
+// encoder or the disk.
+func captionError(err error) bool {
+	m := strings.ToLower(err.Error())
+	for _, needle := range []string{"ass=", "libass", "font", "subtitle", "dialogue"} {
+		if strings.Contains(m, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func globTmp(dir string) []string {
@@ -412,9 +427,17 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		}
 		out, reused, err := st.sceneClip(p, sc, i, captions)
 		if err != nil && captions {
-			st.update(p, func() { p.addLog("captions failed (fonts?), continuing without") })
-			captions = false
-			out, reused, err = st.sceneClip(p, sc, i, false)
+			// say "captions failed" only when dropping them is what fixes it;
+			// otherwise the real reason (missing ffmpeg, unreadable media) is
+			// what the log has to show
+			out2, reused2, err2 := st.sceneClip(p, sc, i, false)
+			if err2 == nil {
+				st.update(p, func() { p.addLog("scene %d: captions failed (%v), rendered without them", i+1, err) })
+				out, reused, err = out2, reused2, nil
+				captions = false
+			} else {
+				err = err2
+			}
 		}
 		if err != nil {
 			return "", fmt.Errorf("scene %d clip: %w", i+1, err)
