@@ -156,14 +156,14 @@ func NewServer(st *Store) http.Handler {
 		if err := decode(r, &in); err != nil {
 			var tooBig *http.MaxBytesError
 			if errors.As(err, &tooBig) {
-				http.Error(w, "the request body is larger than 1 MB: put the script in a file and use the watch folder", http.StatusRequestEntityTooLarge)
+				http.Error(w, "الطلب أكبر من 1 ميجا: حط السكريبت في ملف واستخدم مجلد المراقبة", http.StatusRequestEntityTooLarge)
 				return
 			}
-			http.Error(w, "could not read the request: "+err.Error(), 400)
+			http.Error(w, "مش قادر أقرا الطلب: "+err.Error(), 400)
 			return
 		}
 		if strings.TrimSpace(in.Script) == "" {
-			http.Error(w, "a script is required", 400)
+			http.Error(w, "لازم تكتب سكريبت الأول", 400)
 			return
 		}
 		style, err := st.styleFor(in.Template, in.Preset)
@@ -191,7 +191,7 @@ func NewServer(st *Store) http.Handler {
 		p, ok := st.Projects[r.PathValue("id")]
 		if !ok {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		v := projectView{ID: p.ID, Title: p.Title, Status: p.Status, Error: p.Error, Warning: p.Warning, Log: p.Log, StyleName: p.StyleName, BrandOff: p.BrandOff, Stages: p.stageViews(), Percent: p.percent()}
@@ -218,7 +218,7 @@ func NewServer(st *Store) http.Handler {
 		p, ok := st.Projects[r.PathValue("id")]
 		if !ok {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Unlock()
@@ -235,7 +235,7 @@ func NewServer(st *Store) http.Handler {
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		sc := p.Scenes[i] // stable *Scene, taken under the lock
@@ -267,7 +267,7 @@ func NewServer(st *Store) http.Handler {
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Unlock()
@@ -291,7 +291,7 @@ func NewServer(st *Store) http.Handler {
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil || i < 0 || i >= len(p.Scenes) {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Unlock()
@@ -299,7 +299,7 @@ func NewServer(st *Store) http.Handler {
 			Seconds float64 `json:"seconds"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Seconds < 0 || in.Seconds > 120 {
-			http.Error(w, "seconds must be between 0 and 120", 400)
+			http.Error(w, "المدة لازم تكون بين 0 و120 ثانية", 400)
 			return
 		}
 		st.update(p, func() {
@@ -333,7 +333,7 @@ func NewServer(st *Store) http.Handler {
 			Items []batchItem `json:"items"`
 		}
 		if err := decode(r, &in); err != nil || len(in.Items) == 0 {
-			http.Error(w, "items required", 400)
+			http.Error(w, "مفيش سكريبتات في الدفعة", 400)
 			return
 		}
 		if len(in.Items) > maxBatchItems {
@@ -351,14 +351,14 @@ func NewServer(st *Store) http.Handler {
 	mux.HandleFunc("GET /files/{id}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		name := path.Base(r.PathValue("name")) // no traversal
 		if !servableFile(name) {               // project.json, stage keys and scripts stay private
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Lock()
 		p, ok := st.Projects[r.PathValue("id")]
 		st.mu.Unlock()
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		http.ServeFile(w, r, filepath.Join(p.dir, name))

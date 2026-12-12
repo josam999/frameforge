@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"frameforge/internal/ffx"
 	"os"
@@ -51,7 +52,7 @@ func (st *Store) runPipeline(p *Project) {
 		})
 	}
 	if len(p.Scenes) == 0 {
-		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "no scenes" })
+		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "مفيش مشاهد" })
 		return
 	}
 
@@ -94,6 +95,14 @@ func (st *Store) runPipeline(p *Project) {
 	st.stageEnd(p, "voice", "done")
 	st.update(p, func() { p.addLog("narration ready (%d of %d from cache)", cachedVoice, len(p.Scenes)) })
 
+	if msg := st.checkDisk(p); msg != "" {
+		st.update(p, func() {
+			p.markActive("failed")
+			p.Status, p.Error = "failed", msg
+			p.addLog("%s", msg)
+		})
+		return
+	}
 	st.update(p, func() { p.Status = "rendering" })
 	out, err := st.render(p)
 	if st.stopIfCancelled(p) {
@@ -303,14 +312,15 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	if err != nil {
 		return "", false, err
 	}
-	err = ffx.Run("ffmpeg", args...)
+	cancelled := func() bool { return st.cancelRequested(p) }
+	err = ffx.RunCancel(cancelled, "ffmpeg", args...)
 	if err != nil && enc.hw {
 		st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
 		st.hwFailed()
 		enc = softEncoder()
 		key = keyFor(enc)
 		if args, tmp, err = build(enc); err == nil {
-			err = ffx.Run("ffmpeg", args...)
+			err = ffx.RunCancel(cancelled, "ffmpeg", args...)
 		}
 	}
 	if err != nil {
@@ -344,6 +354,9 @@ func (st *Store) render(p *Project) (string, error) {
 	}
 	var o renderOpts
 	out, err := st.renderOnce(p, o)
+	if errors.Is(err, ffx.ErrCancelled) {
+		return "", err
+	}
 	// Only a caption failure is worth a second pass: retrying anything else
 	// costs a full re-encode and blames the captions for a full disk.
 	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() && captionError(err) {
@@ -677,9 +690,10 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		st.stageStep(p, "mix", true)
 	} else {
 		os.Remove(keyPath(mainPath))
+		cancelNow := func() bool { return st.cancelRequested(p) }
 		run := func(e encoder, chain []string) error {
 			last := -1
-			return ffx.RunProgress(func(sec float64) {
+			return ffx.RunProgressCancel(cancelNow, func(sec float64) {
 				if pct := int(sec / total * 100); pct != last && total > 0 {
 					last = pct
 					st.stagePct(p, "mix", pct)

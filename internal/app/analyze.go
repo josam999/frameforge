@@ -222,7 +222,7 @@ func registerAnalyzeRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/analyze", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Lock()
@@ -235,7 +235,7 @@ func registerAnalyzeRoutes(mux *http.ServeMux, st *Store) {
 			Script string `json:"script"`
 		}
 		if err := decode(r, &in); err != nil || strings.TrimSpace(in.Script) == "" {
-			http.Error(w, "script required", 400)
+			http.Error(w, "اكتب السكريبت", 400)
 			return
 		}
 		st.mu.Lock()
@@ -247,7 +247,7 @@ func registerAnalyzeRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/analyze/apply", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		var in struct {
@@ -264,7 +264,7 @@ func registerAnalyzeRoutes(mux *http.ServeMux, st *Store) {
 			}
 		}
 		if len(clean) == 0 {
-			http.Error(w, "no scenes", 400)
+			http.Error(w, "مفيش مشاهد", 400)
 			return
 		}
 		err := st.editScenes(p, func(old []*Scene) ([]*Scene, error) {

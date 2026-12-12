@@ -27,7 +27,7 @@ func mediaKindOf(name string) (string, string, error) {
 	case uploadImageExts[ext]:
 		return "image", ext, nil
 	}
-	return "", "", errors.New("use mp4, mov, webm, mkv, m4v, jpg, png or webp")
+	return "", "", errors.New("استخدم mp4 أو mov أو webm أو mkv أو m4v أو jpg أو png أو webp")
 }
 
 // attachMedia stores the user's own clip or image as the scene's media.
@@ -43,7 +43,7 @@ func (st *Store) attachMedia(p *Project, i int, name string, r io.Reader) error 
 	}
 	if i < 0 || i >= len(p.Scenes) {
 		st.mu.Unlock()
-		return errors.New("scene not found")
+		return errors.New("المشهد مش موجود")
 	}
 	sc := p.Scenes[i]
 	if sc.ID == "" {
@@ -60,14 +60,14 @@ func (st *Store) attachMedia(p *Project, i int, name string, r io.Reader) error 
 	n, err := io.Copy(f, io.LimitReader(r, maxUploadMedia+1))
 	f.Close()
 	if err == nil && n > maxUploadMedia {
-		err = fmt.Errorf("file is larger than %d MB", maxUploadMedia>>20)
+		err = fmt.Errorf("الملف أكبر من %d ميجا", maxUploadMedia>>20)
 	}
 	if err == nil && n == 0 {
-		err = errors.New("empty file")
+		err = errors.New("الملف فاضي")
 	}
 	if err == nil && kind == "video" {
 		if _, perr := ffx.ProbeDuration(tmp); perr != nil {
-			err = errors.New("could not read this video")
+			err = errors.New("مش قادر أقرا الفيديو ده")
 		}
 	}
 	if err != nil {
@@ -91,12 +91,12 @@ func registerUploadRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/scenes/{i}/media", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		var i int
 		if _, err := fmt.Sscanf(r.PathValue("i"), "%d", &i); err != nil {
-			http.Error(w, "bad scene", 400)
+			http.Error(w, "مشهد غلط", 400)
 			return
 		}
 		if err := st.attachMedia(p, i, r.URL.Query().Get("name"), r.Body); err != nil {

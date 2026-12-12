@@ -276,7 +276,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		switch p := r.PathValue("provider"); p {
 		case "youtube":
 			if !ytConfigured(s) {
-				http.Error(w, "add the YouTube client ID and secret in Settings first", 400)
+				http.Error(w, "ضيف YouTube Client ID و Secret في الإعدادات الأول", 400)
 				return
 			}
 			q := url.Values{"client_id": {s.YouTubeClientID}, "redirect_uri": {redirectURI(r, p)},
@@ -285,29 +285,29 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			http.Redirect(w, r, ytAuthURL+"?"+q.Encode(), http.StatusFound)
 		case "tiktok":
 			if !ttConfigured(s) {
-				http.Error(w, "add the TikTok client key and secret in Settings first", 400)
+				http.Error(w, "ضيف TikTok Client Key و Secret في الإعدادات الأول", 400)
 				return
 			}
 			q := url.Values{"client_key": {s.TikTokClientKey}, "redirect_uri": {redirectURI(r, p)},
 				"response_type": {"code"}, "scope": {"video.upload"}, "state": {newState(p)}}
 			http.Redirect(w, r, ttAuthURL+"?"+q.Encode(), http.StatusFound)
 		default:
-			http.Error(w, "unknown service", 404)
+			http.Error(w, "خدمة مش معروفة", 404)
 		}
 	})
 	mux.HandleFunc("GET /api/publish/{provider}/callback", func(w http.ResponseWriter, r *http.Request) {
 		p := r.PathValue("provider")
 		if p != "youtube" && p != "tiktok" {
-			http.Error(w, "unknown service", 404)
+			http.Error(w, "خدمة مش معروفة", 404)
 			return
 		}
 		if !takeState(r.URL.Query().Get("state"), p) {
-			http.Error(w, "invalid or expired sign-in, start again from Settings", 400)
+			http.Error(w, "الربط مش صالح أو انتهت صلاحيته: ابدأ تاني من الإعدادات", 400)
 			return
 		}
 		code := r.URL.Query().Get("code")
 		if code == "" {
-			http.Error(w, "the sign-in was cancelled", 400)
+			http.Error(w, "الربط اتلغى", 400)
 			return
 		}
 		s := snap()
@@ -339,7 +339,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/publish/{provider}", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Lock()
@@ -347,7 +347,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		title := p.Title
 		st.mu.Unlock()
 		if status != "done" || output == "" {
-			http.Error(w, "render the video first", 400)
+			http.Error(w, "اعمل الفيديو الأول", 400)
 			return
 		}
 		var pr publishRequest
@@ -360,7 +360,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		switch prov := r.PathValue("provider"); prov {
 		case "youtube":
 			if !ytConnected(s) {
-				http.Error(w, "YouTube is not connected: add the client ID/secret in Settings and press Connect", 400)
+				http.Error(w, "YouTube مش مربوط: ضيف الـ Client ID والـ Secret في الإعدادات ودوس ربط", 400)
 				return
 			}
 			link, err := ytUpload(s, file, pr)
@@ -373,7 +373,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		case "tiktok":
 			if !ttConnected(s) {
-				http.Error(w, "TikTok is not connected: add the client key/secret in Settings and press Connect", 400)
+				http.Error(w, "تيك توك مش مربوط: ضيف الـ Client Key والـ Secret في الإعدادات ودوس ربط", 400)
 				return
 			}
 			if err := ttUpload(s, file); err != nil {
@@ -385,7 +385,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			writeJSON(w, map[string]string{"status": "ok", "note": "افتح تطبيق تيك توك وكمّل النشر من المسودات"})
 		case "instagram":
 			if !igConfigured(s) {
-				http.Error(w, "Instagram is not set up: add the access token and account id in Settings", 400)
+				http.Error(w, "إنستجرام مش مضبوط: ضيف الـ Access Token والـ Account ID في الإعدادات", 400)
 				return
 			}
 			caption := pr.Title
@@ -401,7 +401,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			st.update(p, func() { p.addLog("published to Instagram: %s", link) })
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		default:
-			http.Error(w, "unknown service", 404)
+			http.Error(w, "خدمة مش معروفة", 404)
 		}
 	})
 }

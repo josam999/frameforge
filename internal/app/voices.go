@@ -192,11 +192,11 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 			Model   string `json:"model"`
 		}
 		if err := decode(r, &in); err != nil || in.VoiceID == "" {
-			http.Error(w, "voice_id required", 400)
+			http.Error(w, "اختار صوت", 400)
 			return
 		}
 		if k == "" {
-			http.Error(w, "add the ElevenLabs key in Settings first", 400)
+			http.Error(w, "ضيف مفتاح ElevenLabs في الإعدادات الأول", 400)
 			return
 		}
 		if strings.TrimSpace(in.Text) == "" {
@@ -240,7 +240,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/voices/clone", func(w http.ResponseWriter, r *http.Request) {
 		k := key()
 		if k == "" {
-			http.Error(w, "add the ElevenLabs key in Settings first", 400)
+			http.Error(w, "ضيف مفتاح ElevenLabs في الإعدادات الأول", 400)
 			return
 		}
 		id, err := cloneVoice(k, r.URL.Query().Get("name"), r.URL.Query().Get("file"), http.MaxBytesReader(w, r.Body, maxVoiceSample+1<<20))
@@ -253,7 +253,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("DELETE /api/voices/{id}", func(w http.ResponseWriter, r *http.Request) {
 		k := key()
 		if k == "" {
-			http.Error(w, "add the ElevenLabs key in Settings first", 400)
+			http.Error(w, "ضيف مفتاح ElevenLabs في الإعدادات الأول", 400)
 			return
 		}
 		if _, err := elRequest("DELETE", "/voices/"+url.PathEscape(r.PathValue("id")), k, nil, ""); err != nil {
@@ -268,7 +268,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 			Model string `json:"model"`
 		}
 		if err := decode(r, &in); err != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "طلب غلط", 400)
 			return
 		}
 		in.Model = strings.TrimSpace(in.Model)
@@ -280,7 +280,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 					ok = ok || x.ID == in.Model
 				}
 				if err == nil && !ok {
-					http.Error(w, "this key does not offer that model", 400)
+					http.Error(w, "المفتاح ده مش بيدعم الموديل ده", 400)
 					return
 				}
 			}
@@ -302,7 +302,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 			Lang    string `json:"lang"`
 		}
 		if err := decode(r, &in); err != nil || strings.TrimSpace(in.VoiceID) == "" {
-			http.Error(w, "voice_id required", 400)
+			http.Error(w, "اختار صوت", 400)
 			return
 		}
 		st.mu.Lock()
@@ -311,7 +311,7 @@ func registerVoiceRoutes(mux *http.ServeMux, st *Store) {
 		} else {
 			if _, ok := langByCode(in.Lang); !ok {
 				st.mu.Unlock()
-				http.Error(w, "unsupported language", 400)
+				http.Error(w, "اللغة دي مش مدعومة", 400)
 				return
 			}
 			if st.Settings.VoicesByLang == nil {

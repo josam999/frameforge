@@ -87,7 +87,7 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("GET /api/projects/{id}/captions", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		eff := captionOf(st.effective(p))
@@ -99,12 +99,12 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("PUT /api/projects/{id}/captions", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		var in CaptionCfg
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "طلب غلط", 400)
 			return
 		}
 		if err := st.setCaptions(p, &in); err != nil {
@@ -120,7 +120,7 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("DELETE /api/projects/{id}/captions", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		if err := st.setCaptions(p, nil); err != nil {
@@ -142,7 +142,7 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 			Text        string      `json:"text"`
 		}
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "طلب غلط", 400)
 			return
 		}
 		st.mu.Lock()

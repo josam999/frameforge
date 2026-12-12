@@ -97,7 +97,7 @@ func registerReportRoutes(mux *http.ServeMux, st *Store) {
 		p, ok := st.Projects[r.PathValue("id")]
 		if !ok {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		var u Usage

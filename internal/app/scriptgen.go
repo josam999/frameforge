@@ -288,7 +288,7 @@ func registerScriptRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/script", func(w http.ResponseWriter, r *http.Request) {
 		var in scriptRequest
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "طلب غلط", 400)
 			return
 		}
 		text, ai, warn, err := st.generateScriptWarn(in)

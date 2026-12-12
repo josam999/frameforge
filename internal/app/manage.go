@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var errBusy = errors.New("project is running; cancel it first")
+var errBusy = errors.New("المشروع شغال: الغيه الأول")
 
 // lookup finds a project by id.
 func (st *Store) lookup(id string) (*Project, bool) {
@@ -99,7 +99,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 	project := func(w http.ResponseWriter, r *http.Request) (*Project, bool) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 		}
 		return p, ok
 	}
@@ -130,7 +130,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 			Title string `json:"title"`
 		}
 		if decode(r, &in) != nil || strings.TrimSpace(in.Title) == "" {
-			http.Error(w, "title required", 400)
+			http.Error(w, "اكتب اسم المشروع", 400)
 			return
 		}
 		st.update(p, func() { p.Title = strings.TrimSpace(in.Title) })
@@ -152,7 +152,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 		n := len(p.Scenes)
 		st.mu.Unlock()
 		if err != nil || i < 0 || i >= n {
-			http.Error(w, "scene not found", 404)
+			http.Error(w, "المشهد مش موجود", 404)
 			return 0, false
 		}
 		return i, true
@@ -169,7 +169,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 			After    int    `json:"after"` // insert after this index, -1 = at the start
 		}
 		if decode(r, &in) != nil || strings.TrimSpace(in.Text) == "" {
-			http.Error(w, "text required", 400)
+			http.Error(w, "اكتب نص المشهد", 400)
 			return
 		}
 		kw := strings.TrimSpace(in.Keywords)
@@ -205,7 +205,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 			Text string `json:"text"`
 		}
 		if decode(r, &in) != nil || strings.TrimSpace(in.Text) == "" {
-			http.Error(w, "text required", 400)
+			http.Error(w, "اكتب نص المشهد", 400)
 			return
 		}
 		err := st.editScenes(p, func(sc []*Scene) ([]*Scene, error) {
@@ -238,7 +238,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 		err := st.editScenes(p, func(sc []*Scene) ([]*Scene, error) {
 			j := i + in.Dir
 			if j < 0 || j >= len(sc) {
-				return nil, errors.New("cannot move further")
+				return nil, errors.New("مش ممكن يتحرك أكتر من كده")
 			}
 			sc[i], sc[j] = sc[j], sc[i]
 			return sc, nil
@@ -260,7 +260,7 @@ func registerManageRoutes(mux *http.ServeMux, st *Store) {
 		}
 		err := st.editScenes(p, func(sc []*Scene) ([]*Scene, error) {
 			if len(sc) <= 1 {
-				return nil, errors.New("a project needs at least one scene")
+				return nil, errors.New("المشروع لازم يبقى فيه مشهد واحد على الأقل")
 			}
 			return append(sc[:i:i], sc[i+1:]...), nil
 		})

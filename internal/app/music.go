@@ -30,7 +30,7 @@ func cleanMusicName(name string) (string, error) {
 	}
 	name = strings.TrimLeft(sb.String(), ".")
 	if name == "" || !musicExts[strings.ToLower(filepath.Ext(name))] {
-		return "", errors.New("use an audio file: mp3, wav, m4a, ogg, aac or flac")
+		return "", errors.New("استخدم ملف صوت: mp3 أو wav أو m4a أو ogg أو aac أو flac")
 	}
 	return name, nil
 }
@@ -63,10 +63,10 @@ func (st *Store) saveMusic(name string, r io.Reader) (string, error) {
 	n, err := io.Copy(f, io.LimitReader(r, maxMusicBytes+1))
 	f.Close()
 	if err == nil && n > maxMusicBytes {
-		err = fmt.Errorf("file is larger than %d MB", maxMusicBytes>>20)
+		err = fmt.Errorf("الملف أكبر من %d ميجا", maxMusicBytes>>20)
 	}
 	if err == nil && n == 0 {
-		err = errors.New("empty file")
+		err = errors.New("الملف فاضي")
 	}
 	if err != nil {
 		os.Remove(tmp)

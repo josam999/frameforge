@@ -237,7 +237,7 @@ func registerBrandRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/brand/upload", func(w http.ResponseWriter, r *http.Request) {
 		kind := r.URL.Query().Get("kind")
 		if kind != "logo" && kind != "intro" && kind != "outro" {
-			http.Error(w, "kind must be logo, intro or outro", 400)
+			http.Error(w, "النوع لازم يكون لوجو أو انترو أو آوتر", 400)
 			return
 		}
 		ext := strings.ToLower(filepath.Ext(r.URL.Query().Get("name")))
@@ -309,7 +309,7 @@ func registerBrandRoutes(mux *http.ServeMux, st *Store) {
 		case "outro":
 			f = &b.Outro
 		default:
-			http.Error(w, "unknown kind", 400)
+			http.Error(w, "نوع مش معروف", 400)
 			return
 		}
 		if *f != "" {
@@ -322,7 +322,7 @@ func registerBrandRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/brand", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		var in struct {

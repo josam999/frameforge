@@ -59,8 +59,8 @@ async function loadProjects() {
   const list = await api("/api/projects");
   const sub = $("#projects-sub");
   if (sub) sub.textContent = list.length
-    ? `${list.length} مشروع · كل فيديو من سكريبت لمشهد جاهز للنشر.`
-    : "كل فيديو من سكريبت لمشهد جاهز للنشر.";
+    ? `${list.length} مشروع · كل فيديو من سكريبت لفيديو جاهز للنشر.`
+    : "كل فيديو من سكريبت لفيديو جاهز للنشر.";
   if (!list.length) {
     el.innerHTML = `<div class="empty">${icon("film", "ic")}
       <div><b>لسه مفيش مشاريع</b><div>ابدأ بسكريبت صغير وجرّب المشروع كله في دقيقة.</div></div>

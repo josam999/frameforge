@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -93,26 +94,41 @@ func ffArgs(name string, args []string) []string {
 	return args
 }
 
+// ErrCancelled is returned when the caller's cancelled() said to stop, so a
+// cancelled render is not reported as an ffmpeg failure.
+var ErrCancelled = errors.New("cancelled")
+
 // Run executes a command and, on failure, returns an error that carries the
-// last lines of its stderr so the dashboard log shows the real reason.
+// real cause from its stderr so the dashboard log shows it.
 func Run(name string, args ...string) error {
-	return runCtx(RunTimeout, nil, name, args)
+	return runCtx(RunTimeout, nil, nil, name, args)
+}
+
+// RunCancel is Run that kills the command as soon as cancelled() is true, so a
+// cancel stops the encode instead of waiting for it to finish.
+func RunCancel(cancelled func() bool, name string, args ...string) error {
+	return runCtx(RunTimeout, nil, cancelled, name, args)
 }
 
 // RunFor is Run with its own, usually shorter, timeout (hardware probes).
 func RunFor(d time.Duration, name string, args ...string) error {
-	return runCtx(d, nil, name, args)
+	return runCtx(d, nil, nil, name, args)
 }
 
 // RunProgress runs ffmpeg and reports how many seconds of output it has
 // produced so far, from ffmpeg's -progress feed. The caller turns that into a
 // percentage of the known output length.
 func RunProgress(onSecs func(float64), args ...string) error {
-	args = append([]string{"-nostats", "-progress", "pipe:1"}, args...)
-	return runCtx(RunTimeout, onSecs, "ffmpeg", args)
+	return RunProgressCancel(nil, onSecs, args...)
 }
 
-func runCtx(timeout time.Duration, onSecs func(float64), name string, args []string) error {
+// RunProgressCancel is RunProgress that can be stopped by the caller.
+func RunProgressCancel(cancelled func() bool, onSecs func(float64), args ...string) error {
+	args = append([]string{"-nostats", "-progress", "pipe:1"}, args...)
+	return runCtx(RunTimeout, onSecs, cancelled, "ffmpeg", args)
+}
+
+func runCtx(timeout time.Duration, onSecs func(float64), cancelled func() bool, name string, args []string) error {
 	args = ffArgs(name, args)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -138,15 +154,37 @@ func runCtx(timeout time.Duration, onSecs func(float64), name string, args []str
 			}
 		}()
 	}
-	var err error
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	var killed atomic.Bool
+	stopWatch := make(chan struct{})
+	if cancelled != nil {
+		go func() {
+			t := time.NewTicker(250 * time.Millisecond)
+			defer t.Stop()
+			for {
+				select {
+				case <-stopWatch:
+					return
+				case <-t.C:
+					if cancelled() {
+						killed.Store(true)
+						cmd.Process.Kill()
+						return
+					}
+				}
+			}
+		}()
+	}
 	if done != nil {
 		// all reads of the pipe must finish before Wait closes it
-		if err = cmd.Start(); err == nil {
-			<-done
-			err = cmd.Wait()
-		}
-	} else {
-		err = cmd.Run()
+		<-done
+	}
+	err := cmd.Wait()
+	close(stopWatch)
+	if killed.Load() {
+		return ErrCancelled
 	}
 	if err != nil {
 		if ctx.Err() != nil {

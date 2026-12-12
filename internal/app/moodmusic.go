@@ -226,7 +226,7 @@ func registerMoodRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("GET /api/projects/{id}/moods", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		st.mu.Lock()
@@ -244,7 +244,7 @@ func registerMoodRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/moods", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		var in struct {
@@ -259,7 +259,7 @@ func registerMoodRoutes(mux *http.ServeMux, st *Store) {
 		err := st.editScenes(p, func(sc []*Scene) ([]*Scene, error) {
 			if in.Scene != nil {
 				if *in.Scene < 0 || *in.Scene >= len(sc) {
-					return nil, errors.New("no such scene")
+					return nil, errors.New("مفيش مشهد بالرقم ده")
 				}
 				if in.Mood != "" && !validMood(in.Mood) {
 					return nil, errors.New("unknown mood")

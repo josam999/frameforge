@@ -157,7 +157,7 @@ func registerMetaRoutes(mux *http.ServeMux, st *Store) {
 		id := r.PathValue("id")
 		st.mu.Unlock()
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود", 404)
 			return
 		}
 		if m == nil {
