@@ -57,7 +57,11 @@ func takeState(s, provider string) bool {
 }
 
 func redirectURI(r *http.Request, provider string) string {
-	return "http://" + r.Host + "/api/publish/" + provider + "/callback"
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host + "/api/publish/" + provider + "/callback"
 }
 
 func ytConfigured(s Settings) bool { return s.YouTubeClientID != "" && s.YouTubeClientSecret != "" }
@@ -262,8 +266,8 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("GET /api/publish/status", func(w http.ResponseWriter, r *http.Request) {
 		s := snap()
 		writeJSON(w, map[string]interface{}{
-			"youtube": map[string]interface{}{"configured": ytConfigured(s), "connected": ytConnected(s), "redirect_uri": redirectURI(r, "youtube")},
-			"tiktok":  map[string]interface{}{"configured": ttConfigured(s), "connected": ttConnected(s), "redirect_uri": redirectURI(r, "tiktok")},
+			"youtube":   map[string]interface{}{"configured": ytConfigured(s), "connected": ytConnected(s), "redirect_uri": redirectURI(r, "youtube")},
+			"tiktok":    map[string]interface{}{"configured": ttConfigured(s), "connected": ttConnected(s), "redirect_uri": redirectURI(r, "tiktok")},
 			"instagram": map[string]interface{}{"configured": igConfigured(s), "connected": igConfigured(s)},
 		})
 	})
@@ -386,7 +390,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			}
 			caption := pr.Title
 			if pr.Description != "" {
-			caption = pr.Title + "\n\n" + pr.Description
+				caption = pr.Title + "\n\n" + pr.Description
 			}
 			link, err := igUpload(s, file, caption)
 			if err != nil {

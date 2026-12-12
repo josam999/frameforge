@@ -21,7 +21,7 @@ const maxScenes = 500
 func planScenes(st *Store, p *Project) error {
 	s := st.effective(p)
 	if !s.UseGemini || len(keyPool(s.GeminiAPIKey)) == 0 {
-		st.update(p, func() { p.addLog("Gemini off or no key: one scene per line") })
+		st.update(p, func() { p.addLog("Gemini off or no key: splitting the script into sentences") })
 		return planByLines(p, s.UseDirector)
 	}
 
@@ -161,7 +161,9 @@ func planByLines(p *Project, director bool) error {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		scenes = append(scenes, &Scene{Text: line, Keywords: keywordsOf(line)})
+		for _, part := range splitScriptLine(line) {
+			scenes = append(scenes, &Scene{Text: part, Keywords: keywordsOf(part)})
+		}
 	}
 	if len(scenes) == 0 {
 		return fmt.Errorf("no scenes found in the script")
@@ -173,14 +175,36 @@ func planByLines(p *Project, director bool) error {
 		applyDirectorRules(scenes)
 	}
 	p.Scenes = scenes
-	p.addLog("planned %d scenes (one per line)", len(scenes))
+	p.addLog("planned %d %s (no AI: one scene per sentence)", len(scenes), plural(len(scenes), "scene"))
 	return nil
+}
+
+// plural picks the singular or plural word for n.
+func plural(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
+}
+
+// splitScriptLine cuts one line of the script into scene-sized pieces: its
+// sentences, and any sentence longer than sceneMaxWords in two. A script
+// written as one paragraph still becomes several scenes without Gemini.
+func splitScriptLine(line string) []string {
+	var out []string
+	for _, s := range splitSentences(line) {
+		out = append(out, splitLong(s)...)
+	}
+	if len(out) == 0 {
+		return []string{line}
+	}
+	return out
 }
 
 // geminiFallbackModels are tried in order when the chosen model is gone (404),
 // out of free quota (429) or overloaded (5xx). Model names change often, so
 // one fixed name is not enough.
-var geminiFallbackModels = []string{"gemini-3.5-flash", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite"}
+var geminiFallbackModels = []string{"gemini-3.8-flash", "gemini-3.5-flash", "gemini-3-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"}
 
 // geminiPost sends the request to each configured key (several keys can be
 // separated by commas or new lines) and, for each key, to the configured

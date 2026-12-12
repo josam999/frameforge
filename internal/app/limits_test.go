@@ -38,9 +38,9 @@ func TestBatchItemCap(t *testing.T) {
 }
 
 func TestBatchTooBigForQueue(t *testing.T) {
-	st, _ := newTestServer(t)
-	// fill the queue channel so only 3 slots remain
-	st.queue = make(chan *Project, queueSize)
+	// a store with no worker: nothing drains the queue, so the room check is
+	// deterministic (and the queue field is never reassigned under the worker)
+	st := idleStore(t)
 	for i := 0; i < queueSize-3; i++ {
 		st.queue <- &Project{}
 	}

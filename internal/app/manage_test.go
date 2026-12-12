@@ -3,16 +3,29 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func newTestServer(t *testing.T) (*Store, http.Handler) {
-	st, err := OpenStore(t.TempDir())
+	st, err := openStore(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return st, NewServer(st)
+}
+
+// idleStore is a store whose queue has no worker, so a test can look at what a
+// feature queued without a render starting (and writing files) underneath it.
+func idleStore(t *testing.T) *Store {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "projects"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return &Store{dir: dir, Settings: defaultSettings(), Projects: map[string]*Project{}, queue: make(chan *Project, queueSize)}
 }
 
 func call(h http.Handler, method, path, body string) *httptest.ResponseRecorder {

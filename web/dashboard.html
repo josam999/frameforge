@@ -85,7 +85,7 @@
       <input type="text" id="gen-idea" placeholder="فكرة الفيديو، مثال: ليه القمر بيتغير شكله؟">
       <input type="text" id="gen-url" placeholder="أو لينك مقال (اختياري)" style="margin-top:8px">
       <div class="row" style="margin-top:8px">
-        <select id="gen-seconds" class="small-select"><option value="30">30 ثانية</option><option value="45" selected>45 ثانية</option><option value="60">دقيقة</option><option value="90">دقيقة ونص</option></select>
+        <select id="gen-seconds" class="small-select"><option value="30">30 ثانية</option><option value="45" selected>45 ثانية</option><option value="60">60 ثانية (دقيقة)</option><option value="90">90 ثانية (دقيقة ونص)</option></select>
         <select id="gen-lang" class="small-select"><option value="">نفس لغة الفكرة</option><option value="ar">عربي</option><option value="en">English</option></select>
         <button class="btn small secondary" id="gen-btn"><svg class="ic ic-sm"><use href="#i-wand"/></svg> اكتب السكريبت</button>
       </div>
@@ -305,7 +305,7 @@
       <div class="field"><label>Gemini Model</label>
         <input type="text" data-set="gemini_model"></div>
       <div class="field"><label>اسم صوت Microsoft المجاني (اختياري)</label>
-        <input type="text" data-set="edge_voice" placeholder="ar-EG-ShakirNeural"></div>
+        <input type="text" data-set="edge_voice" placeholder="ar-EG-SalmaNeural"></div>
       <div class="field"><label>مزود سكريبت OpenAI-compatible: Base URL</label>
         <input type="text" data-set="openai_base_url" placeholder="https://api.openai.com/v1"></div>
       <div class="field"><label>مزود سكريبت OpenAI-compatible: المفتاح</label>

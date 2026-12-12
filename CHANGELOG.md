@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: audit pass
+
+Fixes found by a read-through and a full test run (no keys, Arabic script, Linux):
+
+- Dashboard: the scene card's "save text" button was wired to the keyword handler, so saving a scene's text posted the keywords, cleared the scene's footage and lost the edit; the "re-search" button did nothing. Both are bound by class now.
+- Free voice: an Arabic script with no language set was sent to an English voice, which the service answers with an empty turn; the Arabic default was a voice the service drops. The language now comes from the script, the Arabic default is `ar-EG-SalmaNeural`, and a refused voice retries once with the language default before falling back.
+- Narration made by a fallback voice is cached under that voice, and a failed free voice is skipped for a few minutes, so a re-run of an unchanged project is a second instead of redoing every scene's speech.
+- Without Gemini, a paragraph is split into sentences instead of becoming one scene.
+- Arabic karaoke captions were painted in the highlight colour (every word looked like the spoken one); they use the caption colour now.
+- `output.srt` has one cue per sentence, timed from the narration, instead of one cue per scene.
+- Saving settings only replaces the fields the request sends, so a partial save can no longer clear keys, switches or paths.
+- The scene keyword route read the scene list without the lock.
+- `go test -race ./...` passes: the queue field is no longer reassigned under the worker, the queue exists before the worker starts, and tests that queue work no longer race a real render into their temp dir.
+- An interrupted project is written back as draft, so it stops reporting the interruption on every start.
+- A wrong URL is a 404, `/files/` only serves media and subtitles, and the preview/publish buttons keep their icon.
+- Docs: the dashboard is Arabic only, the request cap is 1 MB, `data/projects.json` does not exist, clipforge and the Windows guide are linked, and the FAQ lists every service the app talks to.
+
 ## v0.1.0: first public release (December 2026)
 
 First tagged release. Everything below works end to end on Linux; the "What was actually tested" section of the README lists what has not been run yet (a real phone, YouTube and TikTok upload, hardware encoding, voice cloning).

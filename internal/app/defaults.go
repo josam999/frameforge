@@ -3,7 +3,7 @@ package app
 // defaultGeminiModel is a current Flash model (Google renames and retires these often,
 // so gemini.go also tries a list of fallbacks).
 // The old default (gemini-2.0-flash) was retired and returns 404.
-const defaultGeminiModel = "gemini-3.5-flash"
+const defaultGeminiModel = "gemini-3.8-flash"
 
 // retiredGeminiModels are saved values that no longer exist; they are
 // replaced by the default so old settings files keep working.

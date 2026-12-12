@@ -173,7 +173,7 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	media := filepath.Join(p.dir, sc.Media)
 	fontSize := s.CaptionFontSize
 	if fontSize <= 0 {
-		fontSize = int(float64(h) * 0.045)
+		fontSize = int(float64(h) * captionSizeRatio)
 	}
 	// Optional looks: more than one stock shot per scene, slow zoom/pan on stills.
 	var shots []string

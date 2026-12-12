@@ -49,7 +49,15 @@ func (st *Store) captionPreviewFrame(s Settings, text string) ([]byte, error) {
 	w, h := s.frameSize()
 	font := s.CaptionFont
 	if font == "" {
-		font, _ = st.defaultCaptionFont(arabicRe.MatchString(text))
+		arabic := arabicRe.MatchString(text)
+		var ok bool
+		if font, ok = st.defaultCaptionFont(arabic); !ok {
+			// a fresh install has no font yet; the render downloads one, so the
+			// preview must too, or it shows boxes and looks broken
+			if _, err := st.installRecommendedFont("tajawal"); err == nil {
+				font, _ = st.defaultCaptionFont(arabic)
+			}
+		}
 	}
 	dir, err := os.MkdirTemp("", "ffcap")
 	if err != nil {

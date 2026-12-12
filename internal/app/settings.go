@@ -259,6 +259,29 @@ func (s *Settings) mergeSecrets(old Settings) {
 	s.TikTokRefreshToken = old.TikTokRefreshToken
 }
 
+// mergeSettings applies the fields present in patch onto base, leaving every
+// other field as it was.
+func mergeSettings(base Settings, patch map[string]json.RawMessage) (Settings, error) {
+	raw, err := json.Marshal(base)
+	if err != nil {
+		return base, err
+	}
+	var merged map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &merged); err != nil {
+		return base, err
+	}
+	for k, v := range patch {
+		merged[k] = v
+	}
+	raw, err = json.Marshal(merged)
+	if err != nil {
+		return base, err
+	}
+	var out Settings
+	err = json.Unmarshal(raw, &out)
+	return out, err
+}
+
 // normalize clamps values to ranges the pipeline can handle.
 func (s *Settings) normalize() {
 	if !transitions[s.Transition] {

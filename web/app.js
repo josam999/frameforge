@@ -192,7 +192,7 @@ function renderProject(p) {
         </div>
         <div class="row">
           <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
-          <button class="btn small secondary">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
+          <button class="btn small secondary kw-save">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
         </div>
         <div class="row">
           <input class="voice" list="voice-list" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
@@ -223,13 +223,13 @@ function renderProject(p) {
       } catch (e) { toast(e.message); }
     };
     d.querySelector(".text-save").onclick = () => act(`/scenes/${i}/text`, "POST", { text: te.value }, "اتحفظ النص");
-    d.querySelector(".prev").onclick = (ev) => showPreview(ev.target, `/api/projects/${p.id}/scenes/${i}/preview`);
+    d.querySelector(".prev").onclick = (ev) => showPreview(ev.currentTarget, `/api/projects/${p.id}/scenes/${i}/preview`);
     d.querySelector(".up").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: -1 });
     d.querySelector(".down").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: 1 });
     d.querySelector(".del").onclick = () => { if (confirm("تحذف المشهد؟")) act(`/scenes/${i}`, "DELETE"); };
     const kw = d.querySelector(".kw");
     kw.value = s.keywords || "";
-    d.querySelector("button").onclick = async () => {
+    d.querySelector(".kw-save").onclick = async () => {
       await api(`/api/projects/${p.id}/scenes/${i}/keywords`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -471,7 +471,7 @@ $("#add-scene-btn").onclick = async () => {
 
 // Quick low-res silent preview in a floating player.
 async function showPreview(btn, path) {
-  const old = btn.textContent;
+  const old = btn.innerHTML; // innerHTML: the button carries an icon
   btn.disabled = true; btn.textContent = "بيجهّز...";
   try {
     const r = await api(path, { method: "POST" });
@@ -485,9 +485,9 @@ async function showPreview(btn, path) {
     v.src = r.url + "?t=" + Date.now();
     v.play().catch(() => {});
   } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = old;
+  btn.disabled = false; btn.innerHTML = old;
 }
-$("#preview-btn").onclick = (ev) => { if (currentProject) showPreview(ev.target, `/api/projects/${currentProject.id}/preview`); };
+$("#preview-btn").onclick = (ev) => { if (currentProject) showPreview(ev.currentTarget, `/api/projects/${currentProject.id}/preview`); };
 
 async function loadPublishInfo() {
   try {
@@ -500,7 +500,7 @@ async function loadPublishInfo() {
 async function publish(btn, provider) {
   if (!currentProject) return;
   if (currentProject.status !== "done") { toast("اعمل الفيديو الأول"); return; }
-  const old = btn.textContent;
+  const old = btn.innerHTML;
   btn.disabled = true; btn.textContent = "بيرفع...";
   try {
     const r = await api(`/api/projects/${currentProject.id}/publish/${provider}`, {
@@ -511,11 +511,11 @@ async function publish(btn, provider) {
     toast(r.url ? "اترفع (خاص): " + r.url : r.note);
     openProject(currentProject.id);
   } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = old;
+  btn.disabled = false; btn.innerHTML = old;
 }
-$("#yt-pub-btn").onclick = (ev) => publish(ev.target, "youtube");
-$("#tt-pub-btn").onclick = (ev) => publish(ev.target, "tiktok");
-$("#ig-pub-btn").onclick = (ev) => publish(ev.target, "instagram");
+$("#yt-pub-btn").onclick = (ev) => publish(ev.currentTarget, "youtube");
+$("#tt-pub-btn").onclick = (ev) => publish(ev.currentTarget, "tiktok");
+$("#ig-pub-btn").onclick = (ev) => publish(ev.currentTarget, "instagram");
 loadPublishInfo();
 
 $("#run-btn").onclick = async () => {
@@ -523,9 +523,6 @@ $("#run-btn").onclick = async () => {
   await api(`/api/projects/${currentProject.id}/run`, { method: "POST" });
   openProject(currentProject.id);
 };
-
-const BOOL_KEYS = ["use_gemini", "use_pexels", "use_pixabay", "fallback_voice",
-  "cache_enabled", "sfx_enabled", "captions_enabled", "music_duck"];
 
 async function loadFonts() {
   const info = await api("/api/fonts");
@@ -607,6 +604,21 @@ $("#music-delete").onclick = async () => {
   await loadMusic();
 };
 
+// The switch captions end with (شغال) or (مقفول); keep them true to the switch.
+function syncSwitchLabels() {
+  document.querySelectorAll(".switchrow").forEach((row) => {
+    const cb = row.querySelector("input[type=checkbox]");
+    if (!cb) return;
+    const label = [...row.querySelectorAll("strong, .muted, .desc")]
+      .find((el) => /\((شغال|مقفول)\)/.test(el.textContent));
+    if (!label) return;
+    label.textContent = label.textContent.replace(/\((شغال|مقفول)\)/, cb.checked ? "(شغال)" : "(مقفول)");
+  });
+}
+document.addEventListener("change", (e) => {
+  if (e.target.matches(".switchrow input[type=checkbox]")) syncSwitchLabels();
+});
+
 async function loadSettings() {
   await loadMusic();
   await loadFonts();
@@ -616,6 +628,7 @@ async function loadSettings() {
     if (el.type === "checkbox") el.checked = !!s[k];
     else el.value = s[k] ?? "";
   });
+  syncSwitchLabels();
   loadHW(false);
 }
 

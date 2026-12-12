@@ -13,8 +13,9 @@ const queueSize = 1000
 const maxBatchItems = 200
 
 // startQueue runs queued projects one at a time, in the order they were added.
+// The channel itself is made in openStore, so a store without a worker still
+// accepts work (and reports a full queue instead of blocking on a nil channel).
 func (st *Store) startQueue() {
-	st.queue = make(chan *Project, queueSize)
 	go func() {
 		for p := range st.queue {
 			st.mu.Lock()

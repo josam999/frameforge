@@ -20,6 +20,11 @@ const (
 
 var hexColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
+// captionSizeRatio is the caption font size as a share of the frame height when
+// the size setting is 0. The styled (ASS) captions and the plain drawtext
+// fallback must agree, or the same settings give different sizes.
+const captionSizeRatio = 0.055
+
 // assColor converts #RRGGBB to the ASS &HAABBGGRR form.
 func assColor(hex string, def string) string { return assColorA(hex, def, 0) }
 
@@ -174,7 +179,7 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts) string {
 	size := o.Size
 	if size <= 0 {
-		size = int(float64(o.H) * 0.055)
+		size = int(float64(o.H) * captionSizeRatio)
 	}
 	marginV := int(float64(o.H) * 0.10)
 	if !o.Configured {
@@ -325,12 +330,16 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 				// space, which is backwards for Arabic, and bidi reorders
 				// karaoke lines inconsistently (verified with this ffmpeg
 				// build). One exactly-timed word on screen at a time is
-				// always correct.
+				// always correct. The style's primary colour is the highlight
+				// (that is what a karaoke sweep paints), so each event has to
+				// ask for the normal caption colour explicitly, or every word
+				// would look like the spoken one.
 				t := t0
+				base := "{\\1c" + assColor(o.Color, "#FFFFFF") + "}"
 				for k := range words {
 					end := t + wd[k]
-					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-						assTime(t), assTime(end), scTag, mark(dw[k]))
+					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s%s\n",
+						assTime(t), assTime(end), scTag, base, mark(dw[k]))
 					t = end
 				}
 				continue

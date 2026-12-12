@@ -121,10 +121,16 @@ func (st *Store) makeMeta(p *Project, s Settings, out string, total float64) {
 		m = fallbackMeta(title, script, scenes)
 		st.mu.Unlock()
 	}
-	// thumbnail: a frame from inside the first scene
+	// thumbnail: the middle of the first scene, which is where its own picture is
 	at := 1.0
-	if total > 0 && total/2 < at {
+	if len(scenes) > 0 && scenes[0].Duration > 0 {
+		at = scenes[0].Duration / 2
+	}
+	if total > 0 && at > total-0.3 {
 		at = total / 2
+	}
+	if at < 0.2 {
+		at = 0.2
 	}
 	thumb := "thumb.jpg"
 	tmp := filepath.Join(p.dir, "thumb.tmp.jpg")

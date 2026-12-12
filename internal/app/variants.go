@@ -18,8 +18,8 @@ func (st *Store) makeVariants(p *Project) {
 			continue
 		}
 		if err := st.makeVariant(p, s, o); err != nil {
+			// one format failing must not stop the other one
 			st.update(p, func() { p.addLog("format %s: %v", variantNames[o], err) })
-			return
 		}
 	}
 }

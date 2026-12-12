@@ -93,7 +93,12 @@ type Store struct {
 	hw       hwState // hardware-encoder test result
 }
 
-func OpenStore(dir string) (*Store, error) {
+func OpenStore(dir string) (*Store, error) { return openStore(dir, true) }
+
+// openStore opens a data dir. With startWorker false the queue exists but
+// nothing consumes it, which is what tests want: a queued render would keep
+// writing files into the test's temp dir after the test finished.
+func openStore(dir string, startWorker bool) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "projects"), 0o755); err != nil {
 		return nil, err
 	}
@@ -117,10 +122,17 @@ func OpenStore(dir string) (*Store, error) {
 			p.Status = "draft"
 			p.markActive("stopped") // finished scene clips and narration stay cached; Run resumes
 			p.addLog("previous run was interrupted; back to draft")
+			// write it back, or the next start reports the same interruption again
+			if b, err := json.MarshalIndent(&p, "", "  "); err == nil {
+				ffx.WriteFileAtomic(filepath.Join(p.dir, "project.json"), b, 0o644)
+			}
 		}
 		st.Projects[p.ID] = &p
 	}
-	st.startQueue()
+	st.queue = make(chan *Project, queueSize)
+	if startWorker {
+		st.startQueue()
+	}
 	return st, nil
 }
 

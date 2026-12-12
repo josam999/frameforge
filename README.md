@@ -52,7 +52,7 @@ Most script-to-video tools assume you have a developer machine: Python, Docker, 
 | Runtime | Go, one static binary | Python, pip or Docker |
 | Minimum hardware (from its README) | a single core, ~13 MB idle; runs in Termux on a phone | 4 cores / 4 GB RAM (recommended) |
 | Install | `go build`, then run | Docker image, or a Python environment |
-| Dashboard | local web UI, Arabic and English, RTL by default | Streamlit web UI |
+| Dashboard | local web UI, Arabic only, RTL | Streamlit web UI |
 | Arabic captions | shaped RTL, timed word by word, four caption styles | see its docs |
 | Provider list | Gemini (or any OpenAI-compatible endpoint), Pexels/Pixabay, ElevenLabs / Edge / Google TTS | much larger |
 | Your data | stays on your device | stays on your device |
@@ -224,9 +224,9 @@ Run end to end on Linux (Go 1.26, a Linux build of ffmpeg, a fresh copy of the r
 
 Measured:
 - A 16-second video took about 33 seconds in total; the same script with the free Google voice took about 25 seconds; the file was about 3.4 MB.
-- Running the same project again took about 1 second, because unchanged scenes come from the cache.
+- Running the same project again took about a second, because unchanged scenes and unchanged narration come from the cache (that includes the free voice, not only the paid one).
 - 20 projects created at the same time all completed; API responses stayed under 3 ms; no data races under `-race`.
-- Idle memory about 13 MB; a 10 MB request body is rejected instead of inflating it.
+- Idle memory about 13 MB; a 1 MB request body is rejected instead of inflating it.
 
 Checked: build, `go vet`, `go test`, the run above, cancel, rerun, restart in the middle of a render (the project goes back to draft and can be run again), delete, the watch folder, Google voice with no ElevenLabs key, Arabic captions drawn on real footage, path traversal and SSRF probes, key masking.
 
@@ -246,7 +246,7 @@ If something fails, open the project page and read its log. It names the failing
 | `go build` fails on an old Go | Go 1.23 or newer is required. |
 | A render stops when the screen turns off (phone) | `termux-wake-lock` before starting it. |
 
-More in the [FAQ](docs/FAQ.md).
+More in the [FAQ](docs/FAQ.md), the [Windows guide (Arabic)](docs/install-windows-ar.md) and, for the separate long-video-to-clips command, [clipforge](docs/clipforge.md).
 
 ## Updating
 
@@ -269,11 +269,17 @@ go vet ./... && go test ./...
 
 ```
 cmd/frameforge/       main: flags, store, server, listen
+cmd/clipforge/        the experimental long-video-to-clips command (needs Python)
 internal/app/         the product: store, pipeline, features, HTTP routes
+internal/clips/       clipforge: segmentation, ASS captions, rendering
 internal/ffx/         ffmpeg, HTTP and file helpers (no domain knowledge)
 web/                  dashboard HTML, CSS, JS, embedded into the binary
+sidecar/asr.py        the Whisper transcription sidecar clipforge calls
 docs/ARCHITECTURE.md  what each file does and how a render flows
-scripts/              install-play-farm.sh
+docs/FAQ.md           questions people actually ask
+docs/clipforge.md     the clipforge command (experimental, needs Python)
+docs/install-windows-ar.md  Windows setup, in Arabic
+scripts/              install-play-farm.sh, play_farm.sh
 ```
 
 Tests live next to the code they cover. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full map and the render flow.
