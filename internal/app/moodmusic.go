@@ -199,11 +199,11 @@ func (st *Store) buildMoodBed(p *Project, s Settings, starts, durs []float64, to
 	args = append(args, "-filter_complex", strings.Join(fc, ";"), "-map", "[bed]",
 		"-c:a", "aac", "-b:a", "160k", out)
 	if err := ffx.Run("ffmpeg", args...); err != nil {
-		st.update(p, func() { p.addLog("mood music failed (%v), using the single track", err) })
+		st.update(p, func() { p.addLog("موسيقى المزاج فشلت (%v)، بنستخدم المقطوعة الواحدة", err) })
 		return ""
 	}
 	writeKey(out, key)
-	st.update(p, func() { p.addLog("mood music: %d segments", len(segs)) })
+	st.update(p, func() { p.addLog("موسيقى المزاج: %d مقطع", len(segs)) })
 	return out
 }
 

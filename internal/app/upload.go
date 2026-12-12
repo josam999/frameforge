@@ -82,7 +82,7 @@ func (st *Store) attachMedia(p *Project, i int, name string, r io.Reader) error 
 		if p.Status == "done" {
 			p.Status, p.Output, p.Subtitles = "draft", "", ""
 		}
-		p.addLog("scene %d: using your own %s", i+1, kind)
+		p.addLog("المشهد %d: بنستخدم %s بتاعك", i+1, kind)
 	})
 	return nil
 }

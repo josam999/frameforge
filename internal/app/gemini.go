@@ -21,7 +21,7 @@ const maxScenes = 500
 func planScenes(st *Store, p *Project) error {
 	s := st.effective(p)
 	if !s.UseGemini || len(keyPool(s.GeminiAPIKey)) == 0 {
-		st.update(p, func() { p.addLog("Gemini off or no key: splitting the script into sentences") })
+		st.update(p, func() { p.addLog("Gemini مقفول أو مفيش مفتاح: بنقسم السكريبت جمل") })
 		return planByLines(p, s.UseDirector)
 	}
 
@@ -42,7 +42,7 @@ Aim for 4-10 scenes. Script:
 		if err == nil && applyScenePlan(st, p, text, "script provider") {
 			return nil
 		}
-		st.update(p, func() { p.addLog("script provider failed (%v), falling back", err) })
+		st.update(p, func() { p.addLog("مزوّد السكريبت فشل (%v)، بنرجع للطريقة الافتراضية", err) })
 		if !s.UseGemini || len(keyPool(s.GeminiAPIKey)) == 0 {
 			return planByLines(p, s.UseDirector)
 		}
@@ -54,12 +54,12 @@ Aim for 4-10 scenes. Script:
 	})
 	resp, err := geminiPost(s, body)
 	if err != nil {
-		st.update(p, func() { p.addLog("Gemini failed (%v), falling back to lines", err) })
+		st.update(p, func() { p.addLog("Gemini فشل (%v)، بنرجع للتقسيم بالسطور", err) })
 		return planByLines(p, s.UseDirector)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		st.update(p, func() { p.addLog("Gemini returned %s, falling back to lines", resp.Status) })
+		st.update(p, func() { p.addLog("Gemini رد بـ %s، بنرجع للتقسيم بالسطور", resp.Status) })
 		return planByLines(p, s.UseDirector)
 	}
 	var gr struct {
@@ -122,13 +122,13 @@ func applyScenePlan(st *Store, p *Project, text, via string) bool {
 	}
 	if len(scenes) > maxScenes {
 		st.update(p, func() {
-			p.addLog("%s planned %d scenes, over the %d limit: falling back to one scene per line", via, len(scenes), maxScenes)
+			p.addLog("%s خطّط %d مشهد، أكتر من الحد %d: هنرجع لمشهد لكل سطر", via, len(scenes), maxScenes)
 		})
 		return false
 	}
 	if err := validateScriptIntegrity(p.Script, scenes); err != nil {
 		st.update(p, func() {
-			p.addLog("%s changed the script (%v): falling back to one scene per line to keep narration in sync", via, err)
+			p.addLog("%s غيّر السكريبت (%v): هنرجع لمشهد لكل سطر عشان التعليق يفضل متزامن", via, err)
 		})
 		return false
 	}
@@ -142,9 +142,9 @@ func applyScenePlan(st *Store, p *Project, text, via string) bool {
 			p.use().GeminiCalls++
 		}
 		if s.UseDirector {
-			p.addLog("%s planned %d scenes (smart director)", via, len(p.Scenes))
+			p.addLog("%s خطّط %d مشهد (المخرج الذكي)", via, len(p.Scenes))
 		} else {
-			p.addLog("%s planned %d scenes", via, len(p.Scenes))
+			p.addLog("%s خطّط %d مشهد", via, len(p.Scenes))
 		}
 	})
 	return len(p.Scenes) > 0
@@ -175,18 +175,11 @@ func planByLines(p *Project, director bool) error {
 		applyDirectorRules(scenes)
 	}
 	p.Scenes = scenes
-	p.addLog("planned %d %s (no AI: one scene per sentence)", len(scenes), plural(len(scenes), "scene"))
+	p.addLog("خطّطنا %d مشهد (من غير AI: مشهد لكل جملة)", len(scenes))
 	return nil
 }
 
 // plural picks the singular or plural word for n.
-func plural(n int, word string) string {
-	if n == 1 {
-		return word
-	}
-	return word + "s"
-}
-
 // splitScriptLine cuts one line of the script into scene-sized pieces: its
 // sentences, and any sentence longer than sceneMaxWords in two. A script
 // written as one paragraph still becomes several scenes without Gemini.

@@ -123,7 +123,7 @@ func openStore(dir string, startWorker bool) (*Store, error) {
 		if isWorking(p.Status) { // interrupted run
 			p.Status = "draft"
 			p.markActive("stopped") // finished scene clips and narration stay cached; Run resumes
-			p.addLog("previous run was interrupted; back to draft")
+			p.addLog("التنفيذ اللي فات اتقطع: المشروع رجع مسودة")
 			// write it back, or the next start reports the same interruption again
 			if b, err := json.MarshalIndent(&p, "", "  "); err == nil {
 				ffx.WriteFileAtomic(filepath.Join(p.dir, "project.json"), b, 0o644)

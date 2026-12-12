@@ -255,7 +255,7 @@ func NewServer(st *Store) http.Handler {
 			sc.Keywords = kw
 			sc.Media = ""
 			sc.MediaKind = ""
-			p.addLog("scene %d: new keywords %q", i+1, kw)
+			p.addLog("المشهد %d: كلمات جديدة %q", i+1, kw)
 		})
 		go st.fetchSceneAsset(p, sc) // re-fetch just this scene
 		writeJSON(w, map[string]string{"status": "refetching"})
@@ -280,7 +280,7 @@ func NewServer(st *Store) http.Handler {
 		}
 		st.update(p, func() {
 			p.Scenes[i].VoiceID = strings.TrimSpace(in.VoiceID)
-			p.addLog("scene %d: voice set to %q (applies on next run)", i+1, p.Scenes[i].VoiceID)
+			p.addLog("المشهد %d: الصوت اتظبط على %q (بيتطبق في التشغيل الجاي)", i+1, p.Scenes[i].VoiceID)
 		})
 		writeJSON(w, map[string]string{"status": "saved"})
 	})
@@ -304,7 +304,7 @@ func NewServer(st *Store) http.Handler {
 		}
 		st.update(p, func() {
 			p.Scenes[i].Length = in.Seconds
-			p.addLog("scene %d: length set to %.1fs (0 = auto, applies on next run)", i+1, in.Seconds)
+			p.addLog("المشهد %d: المدة اتظبطت على %.1f ثانية (0 = تلقائي، بتتطبق في التشغيل الجاي)", i+1, in.Seconds)
 		})
 		writeJSON(w, map[string]string{"status": "saved"})
 	})

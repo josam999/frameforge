@@ -79,7 +79,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		used, err = elevenLabsTTSKeys(sc.Text, s.ElevenLabsAPIKey, voice, resolveModel(s), out)
 		via = "elevenlabs"
 		if err == nil && used != resolveModel(s) {
-			st.update(p, func() { p.addLog("scene %d: model %s was refused, used %s", idx+1, resolveModel(s), used) })
+			st.update(p, func() { p.addLog("المشهد %d: الموديل %s اترفض، استخدمنا %s", idx+1, resolveModel(s), used) })
 			via = "" // not the model the cache key says: do not cache it
 		}
 		if err != nil {
@@ -87,7 +87,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 				pauseEleven() // plan limit: stop calling it for every scene
 				err = fmt.Errorf("%w (ElevenLabs paused for 10 minutes, using the free voice; pick a premade voice or upgrade the plan)", err)
 			}
-			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
+			st.update(p, func() { p.addLog("المشهد %d: ElevenLabs فشل: %v", idx+1, err) })
 			via = ""
 			if s.EdgeTTS && !edgePaused() {
 				err = st.edgeNarrate(p, sc, idx, s, lang, out)
@@ -103,7 +103,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		via = "edge"
 		if err != nil {
 			st.update(p, func() {
-				p.addLog("scene %d: the free Microsoft voice failed (%v), using the Google voice for a while", idx+1, err)
+				p.addLog("المشهد %d: صوت مايكروسوفت المجاني فشل (%v)، هنستخدم صوت جوجل مؤقتًا", idx+1, err)
 			})
 			pauseEdge()
 			via = ""
@@ -122,13 +122,13 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		switch via {
 		case "elevenlabs":
 			st.update(p, func() {
-				p.addLog("scene %d: narrated with ElevenLabs model %s", idx+1, resolveModel(s))
+				p.addLog("المشهد %d: اتعمل بصوت ElevenLabs موديل %s", idx+1, resolveModel(s))
 				p.use().ElevenChars += len([]rune(sc.Text))
 				p.use().ElevenScenes++
 			})
 		case "edge":
 			st.update(p, func() {
-				p.addLog("scene %d: narrated with the free Microsoft voice", idx+1)
+				p.addLog("المشهد %d: اتعمل بصوت مايكروسوفت المجاني", idx+1)
 				p.use().EdgeScenes++
 			})
 		case "google":
@@ -139,12 +139,12 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 	if err != nil {
 		d := estimateDuration(sc.Text)
 		st.update(p, func() {
-			p.addLog("scene %d: voice failed, using %.1fs silence", idx+1, d)
+			p.addLog("المشهد %d: الصوت فشل، هنستخدم %.1f ثانية سكوت", idx+1, d)
 			sc.Duration = d
 			p.voiceFailed++
 		})
 		if serr := silence(out, d); serr != nil {
-			st.update(p, func() { p.addLog("scene %d: could not write the silent track either: %v", idx+1, serr) })
+			st.update(p, func() { p.addLog("المشهد %d: مفيش صوت ومقدرناش نكتب مسار ساكت: %v", idx+1, serr) })
 		}
 		if provider == "none" { // nothing to retry later, so the silence is cacheable
 			writeKey(out, key)

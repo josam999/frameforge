@@ -19,7 +19,7 @@ func (st *Store) makeVariants(p *Project) {
 		}
 		if err := st.makeVariant(p, s, o); err != nil {
 			// one format failing must not stop the other one
-			st.update(p, func() { p.addLog("format %s: %v", variantNames[o], err) })
+			st.update(p, func() { p.addLog("النسخة %s: %v", variantNames[o], err) })
 		}
 	}
 }
@@ -52,7 +52,7 @@ func (st *Store) makeVariant(p *Project, s Settings, orientation string) error {
 	v.Captions, v.BrandOff, v.MoodMusic, v.Lang, v.Variant = p.Captions, p.BrandOff, p.MoodMusic, p.Lang, true
 	st.saveProjectLocked(v)
 	st.mu.Unlock()
-	st.update(p, func() { p.addLog("queued the %s copy", variantNames[orientation]) })
+	st.update(p, func() { p.addLog("النسخة %s اتضافت للطابور", variantNames[orientation]) })
 	return st.enqueue(v)
 }
 

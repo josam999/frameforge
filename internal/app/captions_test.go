@@ -99,3 +99,22 @@ func TestCaptionDropsEmoji(t *testing.T) {
 		t.Fatalf("expected 2 caption pages, got %d:\n%s", n, ass)
 	}
 }
+
+// A long script must say how long it will take before the wait starts.
+func TestRenderEstimate(t *testing.T) {
+	short := []*Scene{{Text: "مصر بلد جميل جدا."}, {Text: "النيل بيعدي من وسطها."}}
+	if got := renderEstimate(short); got != "" {
+		t.Fatalf("a 2-scene render needs no warning, got %q", got)
+	}
+	var long []*Scene
+	for i := 0; i < 90; i++ {
+		long = append(long, &Scene{Text: "في الحلقة دي هنشرح خطوة بخطوة إزاي تحوّل أي فكرة عندك لفيديو كامل بالعربي من غير مونتاج."})
+	}
+	got := renderEstimate(long)
+	if !strings.Contains(got, "90 مشهد") || !strings.Contains(got, "دقيقة") {
+		t.Fatalf("estimate missing numbers: %q", got)
+	}
+	if strings.Contains(got, "%!") {
+		t.Fatalf("broken format: %q", got)
+	}
+}

@@ -101,7 +101,7 @@ func TestStagedRenderResumeAndReuse(t *testing.T) {
 		}
 	}
 	run()
-	if countLog(p, "rendered scene") != 3 || countLog(p, "reused from cache") != 0 {
+	if countLog(p, "اتعمل المشهد") != 3 || countLog(p, ": من الكاش") != 0 {
 		t.Fatalf("cold run should render 3 scenes: %v", p.Log)
 	}
 	out := filepath.Join(p.dir, "output.mp4")
@@ -110,7 +110,7 @@ func TestStagedRenderResumeAndReuse(t *testing.T) {
 	// nothing changed: every stage comes from the cache and the output is untouched
 	p.Log = nil
 	run()
-	if countLog(p, "rendered scene") != 0 || countLog(p, "reused from cache") != 4 {
+	if countLog(p, "اتعمل المشهد") != 0 || countLog(p, ": من الكاش") != 4 {
 		t.Fatalf("rerun must reuse all stages: %v", p.Log)
 	}
 	if fi2, _ := os.Stat(out); !fi2.ModTime().Equal(fi1.ModTime()) {
@@ -124,7 +124,7 @@ func TestStagedRenderResumeAndReuse(t *testing.T) {
 	p.Log = nil
 	p.Scenes[1].Text = "this middle scene was edited by the user"
 	run()
-	if countLog(p, "rendered scene") != 1 || countLog(p, "scene 2/3") != 1 || countLog(p, "reused from cache") < 2 {
+	if countLog(p, "اتعمل المشهد") != 1 || countLog(p, "المشهد 2 من 3") != 1 || countLog(p, ": من الكاش") < 2 {
 		t.Fatalf("edit must re-render only scene 2: %v", p.Log)
 	}
 	if sp := p.Progress["clips"]; sp.Reused != 2 || sp.Total != 3 {
@@ -157,7 +157,7 @@ func TestStagedRenderResumeAndReuse(t *testing.T) {
 	if p2.Status != "done" {
 		t.Fatalf("resume failed: %s %s", p2.Status, p2.Error)
 	}
-	if countLog(p2, "rendered scene") != 1 || countLog(p2, "rendered scene 3/3") != 1 {
+	if countLog(p2, "اتعمل المشهد") != 1 || countLog(p2, "اتعمل المشهد 3 من 3") != 1 {
 		t.Fatalf("resume must redo only the missing clip: %v", p2.Log)
 	}
 }
@@ -183,7 +183,7 @@ func TestStagedRenderBrandingByStreamCopy(t *testing.T) {
 	if p.Status != "done" {
 		t.Fatalf("%s %s %v", p.Status, p.Error, p.Log)
 	}
-	if countLog(p, "branding applied") != 1 || countLog(p, "re-encoding the branding") != 0 {
+	if countLog(p, "الهوية اتطبقت") != 1 || countLog(p, "بنعيد ترميز الهوية") != 0 {
 		t.Fatalf("branding should join by stream copy: %v", p.Log)
 	}
 	out := filepath.Join(p.dir, "output.mp4")
@@ -204,7 +204,7 @@ func TestStagedRenderBrandingByStreamCopy(t *testing.T) {
 	// second run reuses everything, the SRT is shifted again
 	p.Log = nil
 	st.runPipeline(p)
-	if countLog(p, "branding: reused from cache") != 1 || countLog(p, "main video: reused") != 1 {
+	if countLog(p, "الهوية: من الكاش") != 1 || countLog(p, "الفيديو الأساسي: من الكاش") != 1 {
 		t.Fatalf("branding must be cached: %v", p.Log)
 	}
 	srt, _ = os.ReadFile(filepath.Join(p.dir, p.Subtitles))
@@ -233,7 +233,7 @@ func TestHardwareEncoderFallsBackToSoftware(t *testing.T) {
 	if p.Status != "done" {
 		t.Fatalf("must fall back to software: %s %s", p.Status, p.Error)
 	}
-	if countLog(p, "hardware encoder h264_broken failed") == 0 || !st.hw.failed {
+	if countLog(p, "المُرمِّز بالهاردوير h264_broken فشل") == 0 || !st.hw.failed {
 		t.Fatalf("fallback must be logged and remembered: %v", p.Log)
 	}
 	if st.activeEncoder(st.Settings).name != "libx264" {

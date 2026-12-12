@@ -137,7 +137,7 @@ func (st *Store) joinBranding(p *Project, b Brand, mainPath, outPath string, w, 
 		}
 	}
 	if err != nil {
-		st.update(p, func() { p.addLog("fast join failed (%v), re-encoding the branding pass", err) })
+		st.update(p, func() { p.addLog("الدمج السريع فشل (%v)، بنعيد ترميز الهوية", err) })
 		os.Remove(tmp)
 		bb := b
 		bb.Logo = "" // the logo is already in the main video

@@ -34,7 +34,7 @@ func (st *Store) runPipeline(p *Project) {
 		p.cancelReq = false
 		p.Output = ""
 		p.resetProgress()
-		p.addLog("run started")
+		p.addLog("بدأ التنفيذ")
 	})
 	// Plan once. Re-runs keep the existing scenes so per-scene edits
 	// (keywords, voice, length) and fetched footage survive.
@@ -48,16 +48,23 @@ func (st *Store) runPipeline(p *Project) {
 	} else {
 		st.update(p, func() {
 			p.stage("planning").State = "skipped"
-			p.addLog("re-run: keeping %d planned scenes", len(p.Scenes))
+			p.addLog("إعادة تشغيل: بنستخدم %d مشهد متخطّطين", len(p.Scenes))
 		})
 	}
 	if len(p.Scenes) == 0 {
-		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "مفيش مشاهد: اكتب جملة واحدة على الأقل في السكريبت" })
+		st.update(p, func() {
+			p.markActive("failed")
+			p.Status, p.Error = "failed", "مفيش مشاهد: اكتب جملة واحدة على الأقل في السكريبت"
+		})
 		return
 	}
 
 	if st.stopIfCancelled(p) {
 		return
+	}
+	// A long script takes a long time: say so before the wait starts, not after.
+	if est := renderEstimate(p.Scenes); est != "" {
+		st.update(p, func() { p.addLog("%s", est) })
 	}
 	st.update(p, func() { p.Status = "assets" })
 	st.stageBegin(p, "assets", len(p.Scenes))
@@ -93,7 +100,9 @@ func (st *Store) runPipeline(p *Project) {
 		return
 	}
 	st.stageEnd(p, "voice", "done")
-	st.update(p, func() { p.addLog("narration ready (%d of %d from cache)", cachedVoice, len(p.Scenes)) })
+	st.update(p, func() {
+		p.addLog("التعليق الصوتي جاهز (%d من %d من الكاش)", cachedVoice, len(p.Scenes))
+	})
 
 	if msg := st.checkDisk(p); msg != "" {
 		st.update(p, func() {
@@ -112,15 +121,15 @@ func (st *Store) runPipeline(p *Project) {
 		st.update(p, func() {
 			p.markActive("failed")
 			p.Status, p.Error = "failed", err.Error()
-			p.addLog("render failed: %v", err)
+			p.addLog("الرندر فشل: %v", err)
 		})
 		return
 	}
 	st.finishUsage(p, out)
 	st.update(p, func() {
 		if p.voiceFailed > 0 {
-			p.Warning = fmt.Sprintf("%d of %d scenes have no narration (silent): check the voice settings and keys, then run again", p.voiceFailed, len(p.Scenes))
-			p.addLog("warning: %s", p.Warning)
+			p.Warning = fmt.Sprintf("%d من %d مشهد من غير تعليق صوتي (ساكتين): راجع إعدادات الصوت والمفاتيح وشغّل تاني", p.voiceFailed, len(p.Scenes))
+			p.addLog("تنبيه: %s", p.Warning)
 		}
 		p.Output = out
 	})
@@ -131,7 +140,7 @@ func (st *Store) runPipeline(p *Project) {
 	st.update(p, func() {
 		p.markActive("done")
 		p.Status = "done"
-		p.addLog("done: %s", out)
+		p.addLog("خلصنا: %s", out)
 	})
 }
 
@@ -320,7 +329,9 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	cancelled := func() bool { return st.cancelRequested(p) }
 	err = ffx.RunCancel(cancelled, "ffmpeg", args...)
 	if err != nil && enc.hw {
-		st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
+		st.update(p, func() {
+			p.addLog("المُرمِّز بالهاردوير %s فشل (%v)، هنستخدم السوفتوير", enc.name, err)
+		})
 		st.hwFailed()
 		enc = softEncoder()
 		key = keyFor(enc)
@@ -365,12 +376,14 @@ func (st *Store) render(p *Project) (string, error) {
 	// Only a caption failure is worth a second pass: retrying anything else
 	// costs a full re-encode and blames the captions for a full disk.
 	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() && captionError(err) {
-		st.update(p, func() { p.addLog("styled captions failed (%v), retrying with classic captions", err) })
+		st.update(p, func() {
+			p.addLog("الكابشن المنسّق فشل (%v)، بنجرب الكابشن العادي", err)
+		})
 		o.classic = true
 		out, err = st.renderOnce(p, o)
 	}
 	if err != nil && brandOn {
-		st.update(p, func() { p.addLog("branding failed (%v), rendering without it", err) })
+		st.update(p, func() { p.addLog("الهوية فشلت (%v)، هنعمل الفيديو من غيرها", err) })
 		o.noBrand = true
 		out, err = st.renderOnce(p, o)
 	}
@@ -450,7 +463,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			// what the log has to show
 			out2, reused2, err2 := st.sceneClip(p, sc, i, false)
 			if err2 == nil {
-				st.update(p, func() { p.addLog("scene %d: captions failed (%v), rendered without them", i+1, err) })
+				st.update(p, func() { p.addLog("المشهد %d: الكابشن فشل (%v)، اتعمل من غيره", i+1, err) })
 				out, reused, err = out2, reused2, nil
 				captions = false
 			} else {
@@ -467,9 +480,9 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		st.stageStep(p, "clips", reused)
 		st.update(p, func() {
 			if reused {
-				p.addLog("scene %d/%d: reused from cache", i+1, n)
+				p.addLog("المشهد %d من %d: من الكاش", i+1, n)
 			} else {
-				p.addLog("rendered scene %d/%d", i+1, n)
+				p.addLog("اتعمل المشهد %d من %d", i+1, n)
 			}
 		})
 	}
@@ -562,12 +575,12 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			if !ok {
 				if _, err := st.installRecommendedFont("tajawal"); err == nil {
 					font, ok = st.defaultCaptionFont(arabic)
-					st.update(p, func() { p.addLog("no Arabic font installed: downloaded Tajawal for captions") })
+					st.update(p, func() { p.addLog("مفيش خط عربي متسطّب: نزّلنا Tajawal للكابشن") })
 				}
 			}
 			if !ok {
 				st.update(p, func() {
-					p.addLog("no Arabic font installed and the download failed: install one in Settings > Fonts or captions may show boxes")
+					p.addLog("مفيش خط عربي ومحاولة التنزيل فشلت: سطّب خط من الإعدادات > الخطوط، وإلا الكابشن ممكن يطلع مربعات")
 				})
 			}
 		}
@@ -691,7 +704,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 	st.stageBegin(p, "mix", 1)
 	mainKey := keyFor(enc)
 	if keyMatches(mainPath, mainKey) {
-		st.update(p, func() { p.addLog("main video: reused from cache (nothing changed)") })
+		st.update(p, func() { p.addLog("الفيديو الأساسي: من الكاش (مفيش حاجة اتغيرت)") })
 		st.stageStep(p, "mix", true)
 	} else {
 		os.Remove(keyPath(mainPath))
@@ -707,7 +720,9 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		}
 		err := run(enc, fc)
 		if err != nil && enc.hw {
-			st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
+			st.update(p, func() {
+				p.addLog("المُرمِّز بالهاردوير %s فشل (%v)، هنستخدم السوفتوير", enc.name, err)
+			})
 			st.hwFailed()
 			enc = softEncoder()
 			err = run(enc, fc)
@@ -717,7 +732,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			fcPlain := append([]string(nil), fc...)
 			fcPlain[loudIdx] = plainAout
 			if rerr := run(enc, fcPlain); rerr == nil {
-				st.update(p, func() { p.addLog("audio normalizer failed on silent audio, mixed without it") })
+				st.update(p, func() { p.addLog("تطبيع الصوت فشل على صوت ساكت، اتدمج من غيره") })
 				err = nil
 			}
 		}
@@ -743,13 +758,15 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			fileSig(filepath.Join(st.brandDir(), brand.Outro)), brand.ImageSecs, fw, fh, pf.fps, pf.crf, pf.preset, enc.name)
 		if keyMatches(outPath, outKey) {
 			introDur = st.introLen(brand)
-			st.update(p, func() { p.addLog("branding: reused from cache") })
+			st.update(p, func() { p.addLog("الهوية: من الكاش") })
 			st.stageStep(p, "brand", true)
 		} else {
 			os.Remove(keyPath(outPath))
 			d, err := st.joinBranding(p, brand, mainPath, outPath, fw, fh, pf, enc)
 			if err != nil {
-				st.update(p, func() { p.addLog("intro/outro failed (%v), keeping the video without them", err) })
+				st.update(p, func() {
+					p.addLog("الإنترو/الآوتر فشل (%v)، الفيديو هيكمل من غيرهم", err)
+				})
 				tmp := outPath + ".tmp.mp4"
 				if cerr := ffx.CopyFile(mainPath, tmp); cerr != nil {
 					return "", cerr
@@ -760,13 +777,15 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			} else {
 				introDur = d
 				writeKey(outPath, outKey)
-				st.update(p, func() { p.addLog("branding applied") })
+				st.update(p, func() { p.addLog("الهوية اتطبقت") })
 			}
 			st.stageStep(p, "brand", false)
 		}
 		st.stageEnd(p, "brand", "done")
 	case useLogo:
-		st.update(p, func() { p.addLog("branding applied (logo drawn in the main pass)") })
+		st.update(p, func() {
+			p.addLog("الهوية اتطبقت (اللوجو اتـرسم في المرور الأساسي)")
+		})
 		st.stageEnd(p, "brand", "done")
 	default:
 		st.stageEnd(p, "brand", "skipped")
@@ -779,7 +798,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 				os.WriteFile(sp, []byte(shiftSRT(string(raw), introDur)), 0o644)
 			}
 		}
-		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
+		st.update(p, func() { p.Subtitles = sn; p.addLog("الترجمة: %s", sn) })
 	}
 	return outName, nil
 }
@@ -807,4 +826,37 @@ func kenBurnsFilter(w, h, fps int, dur float64, idx int) string {
 		zp = fmt.Sprintf("zoompan=z=1.14:x='(iw-iw/zoom)*(1-on/%d)':y='(ih-ih/zoom)/2':d=%d:s=%dx%d:fps=%d", n, n, w, h, fps)
 	}
 	return pre + "," + zp + ",setsar=1,format=yuv420p"
+}
+
+// renderEstimate is the sentence shown when a render will take more than a
+// couple of minutes. The numbers come from measured runs: about 8 seconds of
+// work per scene (asset search, narration, clip) and 0.35 seconds of encoding
+// per second of video. A 6-scene, 45-second project measured 61.6 s against an
+// estimate of 64 s; a 12-scene, 41-second one measured 106 s against 110 s.
+func renderEstimate(scenes []*Scene) string {
+	words := 0
+	for _, sc := range scenes {
+		words += len(strings.Fields(sc.Text))
+	}
+	video := float64(words) / 2.4 // Arabic narration runs at about 2.4 words a second
+	secs := 8*float64(len(scenes)) + 0.35*video
+	if secs < 180 {
+		return ""
+	}
+	return fmt.Sprintf("تقدير: %d مشهد، الفيديو حوالي %s، والرندر هنا هياخد حوالي %s. سيبه شغال في الخلفية.",
+		len(scenes), roughTime(video), roughTime(secs))
+}
+
+// roughTime writes a duration the way a person says it.
+func roughTime(sec float64) string {
+	s := int(sec + 0.5)
+	switch {
+	case s >= 3600:
+		return fmt.Sprintf("%d ساعة و%d دقيقة", s/3600, (s%3600)/60)
+	case s < 60:
+		return fmt.Sprintf("%d ثانية", s)
+	case s%60 == 0:
+		return fmt.Sprintf("%d دقيقة", s/60)
+	}
+	return fmt.Sprintf("%d دقيقة و%d ثانية", s/60, s%60)
 }

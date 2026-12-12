@@ -429,7 +429,7 @@ func (st *Store) edgeNarrate(p *Project, sc *Scene, idx int, s Settings, lang, o
 		// before giving up on the free voice entirely
 		fallback := defaultEdgeVoice(lang)
 		st.update(p, func() {
-			p.addLog("scene %d: voice %s failed (%v), retrying with %s", idx+1, voice, err, fallback)
+			p.addLog("المشهد %d: الصوت %s فشل (%v)، بنجرب %s", idx+1, voice, err, fallback)
 		})
 		words, err = edgeTTS(sc.Text, fallback, out)
 	}

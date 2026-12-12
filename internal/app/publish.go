@@ -365,11 +365,11 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			}
 			link, err := ytUpload(s, file, pr)
 			if err != nil {
-				st.update(p, func() { p.addLog("YouTube upload failed: %v", err) })
+				st.update(p, func() { p.addLog("رفع يوتيوب فشل: %v", err) })
 				http.Error(w, err.Error(), 502)
 				return
 			}
-			st.update(p, func() { p.addLog("uploaded to YouTube: %s", link) })
+			st.update(p, func() { p.addLog("اترفع على يوتيوب: %s", link) })
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		case "tiktok":
 			if !ttConnected(s) {
@@ -377,11 +377,11 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 				return
 			}
 			if err := ttUpload(s, file); err != nil {
-				st.update(p, func() { p.addLog("TikTok upload failed: %v", err) })
+				st.update(p, func() { p.addLog("رفع تيك توك فشل: %v", err) })
 				http.Error(w, err.Error(), 502)
 				return
 			}
-			st.update(p, func() { p.addLog("sent to the TikTok inbox as a draft") })
+			st.update(p, func() { p.addLog("اتبعت لصندوق تيك توك كمسودة") })
 			writeJSON(w, map[string]string{"status": "ok", "note": "افتح تطبيق تيك توك وكمّل النشر من المسودات"})
 		case "instagram":
 			if !igConfigured(s) {
@@ -394,11 +394,11 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			}
 			link, err := igUpload(s, file, caption)
 			if err != nil {
-				st.update(p, func() { p.addLog("Instagram upload failed: %v", err) })
+				st.update(p, func() { p.addLog("رفع انستجرام فشل: %v", err) })
 				http.Error(w, err.Error(), 502)
 				return
 			}
-			st.update(p, func() { p.addLog("published to Instagram: %s", link) })
+			st.update(p, func() { p.addLog("اتنشر على انستجرام: %s", link) })
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		default:
 			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)

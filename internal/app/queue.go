@@ -36,7 +36,7 @@ func (st *Store) enqueue(p *Project) error {
 		return errors.New("المشروع شغال أو في الطابور بالفعل: استنى يخلص أو الغيه")
 	}
 	p.Status, p.Error = "queued", ""
-	p.addLog("added to queue")
+	p.addLog("اتضاف للطابور")
 	st.saveProjectLocked(p)
 	st.mu.Unlock()
 	select {

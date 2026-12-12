@@ -36,7 +36,7 @@ func (st *Store) stopIfCancelled(p *Project) bool {
 		p.cancelReq = false
 		p.markActive("stopped")
 		p.Status, p.Error = "draft", ""
-		p.addLog("cancelled")
+		p.addLog("اتلغى")
 	})
 	return true
 }
@@ -48,10 +48,10 @@ func (st *Store) cancel(p *Project) error {
 	switch {
 	case p.Status == "queued":
 		p.Status = "draft"
-		p.addLog("removed from queue")
+		p.addLog("اتشال من الطابور")
 	case isWorking(p.Status):
 		p.cancelReq = true
-		p.addLog("cancel requested, stopping after the current step")
+		p.addLog("اتطلب الإلغاء: هيقف بعد الخطوة الحالية")
 	default:
 		return errors.New("project is not running")
 	}

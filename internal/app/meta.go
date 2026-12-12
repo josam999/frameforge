@@ -106,7 +106,7 @@ func (st *Store) makeMeta(p *Project, s Settings, out string, total float64) {
 	title, script := p.Title, p.Script
 	scenes := append([]*Scene(nil), p.Scenes...)
 	st.mu.Unlock()
-	st.update(p, func() { p.addLog("post pack: writing the title, description and hashtags") })
+	st.update(p, func() { p.addLog("البوست باك: بنكتب العنوان والوصف والهاشتاجات") })
 	var m Meta
 	ok := false
 	if s.UseGemini && s.GeminiAPIKey != "" {
@@ -114,7 +114,7 @@ func (st *Store) makeMeta(p *Project, s Settings, out string, total float64) {
 			m, ok = parseMeta(text)
 			m.AI = ok
 		} else {
-			st.update(p, func() { p.addLog("post pack: Gemini failed (%v), using the script text", err) })
+			st.update(p, func() { p.addLog("البوست باك: Gemini فشل (%v)، بنستخدم نص السكريبت", err) })
 		}
 	}
 	if !ok {
@@ -143,7 +143,7 @@ func (st *Store) makeMeta(p *Project, s Settings, out string, total float64) {
 	os.Remove(tmp)
 	st.update(p, func() {
 		p.Meta = &m
-		p.addLog("post pack ready: title, description, %d hashtags%s", len(m.Tags), map[bool]string{true: ", thumbnail", false: ""}[m.Thumb != ""])
+		p.addLog("البوست باك جاهز: عنوان ووصف و%d هاشتاج%s", len(m.Tags), map[bool]string{true: " + صورة غلاف", false: ""}[m.Thumb != ""])
 	})
 }
 
