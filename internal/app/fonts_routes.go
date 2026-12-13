@@ -37,7 +37,7 @@ func registerFontRoutes(mux *http.ServeMux, st *Store) {
 			ID string `json:"id"`
 		}
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		name, err := st.installRecommendedFont(in.ID)

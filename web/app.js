@@ -8,7 +8,8 @@ function show(view) {
   document.querySelectorAll("nav button").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === view));
   if (view !== "project" && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-  location.hash = view;
+  // the project view keeps its own hash (#project=<id>), set by openProject
+  if (view !== "project") location.hash = view;
 }
 
 document.querySelectorAll("nav button").forEach((b) =>
@@ -58,8 +59,8 @@ async function loadProjects() {
   const list = await api("/api/projects");
   const sub = $("#projects-sub");
   if (sub) sub.textContent = list.length
-    ? `${list.length} مشروع · كل فيديو من سكريبت لمشهد جاهز للنشر.`
-    : "كل فيديو من سكريبت لمشهد جاهز للنشر.";
+    ? `${list.length} مشروع · كل فيديو من سكريبت لفيديو جاهز للنشر.`
+    : "كل فيديو من سكريبت لفيديو جاهز للنشر.";
   if (!list.length) {
     el.innerHTML = `<div class="empty">${icon("film", "ic")}
       <div><b>لسه مفيش مشاريع</b><div>ابدأ بسكريبت صغير وجرّب المشروع كله في دقيقة.</div></div>
@@ -171,6 +172,7 @@ function renderProject(p) {
 
   const sc = $("#p-scenes");
   sc.innerHTML = "";
+  // (the cards below are built from a template, so their controls carry aria-labels)
   (p.scenes || []).forEach((s, i) => {
     const d = document.createElement("div");
     d.className = "scene";
@@ -182,7 +184,7 @@ function renderProject(p) {
     d.innerHTML = `<div class="media">${media}</div>
       <div>
         <div class="num"><b>مشهد ${i + 1}</b>${s.duration ? `<span>${s.duration.toFixed(1)} ث</span>` : ""}</div>
-        <textarea class="text-edit" rows="2"></textarea>
+        <textarea class="text-edit" rows="2" aria-label="نص المشهد"></textarea>
         <div class="row">
           <button class="btn small secondary text-save">${icon("save", "ic ic-sm")} حفظ النص</button>
           <button class="btn small secondary icon-only up" title="فوق">${icon("arrow-up", "ic ic-sm")}</button>
@@ -191,19 +193,19 @@ function renderProject(p) {
           <button class="btn small secondary del">${icon("trash", "ic ic-sm")} حذف</button>
         </div>
         <div class="row">
-          <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)">
-          <button class="btn small secondary">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
+          <input class="kw" type="text" value="" placeholder="كلمات البحث (إنجليزي)" aria-label="كلمات البحث للمشهد">
+          <button class="btn small secondary kw-save">${icon("refresh", "ic ic-sm")} إعادة البحث</button>
         </div>
         <div class="row">
-          <input class="voice" list="voice-list" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)">
+          <input class="voice" list="voice-list" type="text" value="" placeholder="Voice ID لهذا المشهد (اختياري)" aria-label="معرّف الصوت لهذا المشهد">
           <button class="btn small secondary voice-save">${icon("mic", "ic ic-sm")} حفظ الصوت</button>
         </div>
         <div class="row">
-          <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)">
+          <input class="len" type="number" min="0" max="120" step="0.5" value="" placeholder="مدة المشهد بالثواني (0 = تلقائي)" aria-label="مدة المشهد بالثواني">
           <button class="btn small secondary len-save">${icon("clock", "ic ic-sm")} حفظ المدة</button>
         </div>
         <div class="row">
-          <input class="own-media" type="file" accept="video/*,image/*">
+          <input class="own-media" type="file" accept="video/*,image/*" aria-label="ملف من جهازك لهذا المشهد">
           <button class="btn small secondary own-save">${icon("upload", "ic ic-sm")} استخدم ملفي</button>
         </div>
       </div>`;
@@ -223,13 +225,13 @@ function renderProject(p) {
       } catch (e) { toast(e.message); }
     };
     d.querySelector(".text-save").onclick = () => act(`/scenes/${i}/text`, "POST", { text: te.value }, "اتحفظ النص");
-    d.querySelector(".prev").onclick = (ev) => showPreview(ev.target, `/api/projects/${p.id}/scenes/${i}/preview`);
+    d.querySelector(".prev").onclick = (ev) => showPreview(ev.currentTarget, `/api/projects/${p.id}/scenes/${i}/preview`);
     d.querySelector(".up").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: -1 });
     d.querySelector(".down").onclick = () => act(`/scenes/${i}/move`, "POST", { dir: 1 });
     d.querySelector(".del").onclick = () => { if (confirm("تحذف المشهد؟")) act(`/scenes/${i}`, "DELETE"); };
     const kw = d.querySelector(".kw");
     kw.value = s.keywords || "";
-    d.querySelector("button").onclick = async () => {
+    d.querySelector(".kw-save").onclick = async () => {
       await api(`/api/projects/${p.id}/scenes/${i}/keywords`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -471,7 +473,7 @@ $("#add-scene-btn").onclick = async () => {
 
 // Quick low-res silent preview in a floating player.
 async function showPreview(btn, path) {
-  const old = btn.textContent;
+  const old = btn.innerHTML; // innerHTML: the button carries an icon
   btn.disabled = true; btn.textContent = "بيجهّز...";
   try {
     const r = await api(path, { method: "POST" });
@@ -485,9 +487,9 @@ async function showPreview(btn, path) {
     v.src = r.url + "?t=" + Date.now();
     v.play().catch(() => {});
   } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = old;
+  btn.disabled = false; btn.innerHTML = old;
 }
-$("#preview-btn").onclick = (ev) => { if (currentProject) showPreview(ev.target, `/api/projects/${currentProject.id}/preview`); };
+$("#preview-btn").onclick = (ev) => { if (currentProject) showPreview(ev.currentTarget, `/api/projects/${currentProject.id}/preview`); };
 
 async function loadPublishInfo() {
   try {
@@ -500,7 +502,7 @@ async function loadPublishInfo() {
 async function publish(btn, provider) {
   if (!currentProject) return;
   if (currentProject.status !== "done") { toast("اعمل الفيديو الأول"); return; }
-  const old = btn.textContent;
+  const old = btn.innerHTML;
   btn.disabled = true; btn.textContent = "بيرفع...";
   try {
     const r = await api(`/api/projects/${currentProject.id}/publish/${provider}`, {
@@ -511,11 +513,11 @@ async function publish(btn, provider) {
     toast(r.url ? "اترفع (خاص): " + r.url : r.note);
     openProject(currentProject.id);
   } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = old;
+  btn.disabled = false; btn.innerHTML = old;
 }
-$("#yt-pub-btn").onclick = (ev) => publish(ev.target, "youtube");
-$("#tt-pub-btn").onclick = (ev) => publish(ev.target, "tiktok");
-$("#ig-pub-btn").onclick = (ev) => publish(ev.target, "instagram");
+$("#yt-pub-btn").onclick = (ev) => publish(ev.currentTarget, "youtube");
+$("#tt-pub-btn").onclick = (ev) => publish(ev.currentTarget, "tiktok");
+$("#ig-pub-btn").onclick = (ev) => publish(ev.currentTarget, "instagram");
 loadPublishInfo();
 
 $("#run-btn").onclick = async () => {
@@ -523,9 +525,6 @@ $("#run-btn").onclick = async () => {
   await api(`/api/projects/${currentProject.id}/run`, { method: "POST" });
   openProject(currentProject.id);
 };
-
-const BOOL_KEYS = ["use_gemini", "use_pexels", "use_pixabay", "fallback_voice",
-  "cache_enabled", "sfx_enabled", "captions_enabled", "music_duck"];
 
 async function loadFonts() {
   const info = await api("/api/fonts");
@@ -607,6 +606,48 @@ $("#music-delete").onclick = async () => {
   await loadMusic();
 };
 
+// The switch captions end with (شغال) or (مقفول); keep them true to the switch.
+// A <label> next to an input is not a label for it until it is associated, and
+// a screen reader then announces 50 nameless fields on the settings page.
+function linkFieldLabels(root) {
+  (root || document).querySelectorAll(".field").forEach((f) => {
+    const lab = f.querySelector(":scope > label");
+    const ctl = f.querySelector("input:not([type=hidden]), select, textarea");
+    if (!lab || !ctl) return;
+    if (!ctl.id) ctl.id = "fld-" + Math.random().toString(36).slice(2, 9);
+    if (!lab.htmlFor) lab.htmlFor = ctl.id;
+    if (!ctl.getAttribute("aria-label") && !(ctl.labels && ctl.labels.length)) {
+      ctl.setAttribute("aria-label", lab.textContent.trim());
+    }
+  });
+}
+
+// The switch checkboxes sit inside a <label> that holds only the slider, so a
+// screen reader has no name for them; take it from the row's own text.
+function labelSwitches(root) {
+  (root || document).querySelectorAll(".switchrow").forEach((row) => {
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (!cb || cb.getAttribute("aria-label")) return;
+    const text = (row.querySelector("strong, div") || {}).textContent || "";
+    const name = text.replace(/\((شغال|مقفول)\)/, "").trim().slice(0, 80);
+    if (name) cb.setAttribute("aria-label", name);
+  });
+}
+
+function syncSwitchLabels() {
+  document.querySelectorAll(".switchrow").forEach((row) => {
+    const cb = row.querySelector("input[type=checkbox]");
+    if (!cb) return;
+    const label = [...row.querySelectorAll("strong, .muted, .desc")]
+      .find((el) => /\((شغال|مقفول)\)/.test(el.textContent));
+    if (!label) return;
+    label.textContent = label.textContent.replace(/\((شغال|مقفول)\)/, cb.checked ? "(شغال)" : "(مقفول)");
+  });
+}
+document.addEventListener("change", (e) => {
+  if (e.target.matches(".switchrow input[type=checkbox]")) syncSwitchLabels();
+});
+
 async function loadSettings() {
   await loadMusic();
   await loadFonts();
@@ -616,6 +657,9 @@ async function loadSettings() {
     if (el.type === "checkbox") el.checked = !!s[k];
     else el.value = s[k] ?? "";
   });
+  syncSwitchLabels();
+  linkFieldLabels();
+  labelSwitches();
   loadHW(false);
 }
 
@@ -653,7 +697,20 @@ $("#save-settings").onclick = async () => {
 
 $("#new-project-btn").onclick = () => { loadStyles(); show("new"); };
 
+// A hash change (back button, bookmark, a hand-edited URL) must open the view
+// it names; before this the address bar changed and nothing else did.
+window.addEventListener("hashchange", async () => {
+  const h = location.hash.replace("#", "");
+  if (h === "project") return; // bare view name, no id: nothing to open
+  if (h === "settings") { await loadSettings(); show("settings"); }
+  else if (h === "new") { loadStyles(); show("new"); }
+  else if (h.startsWith("project=")) openProject(h.slice(8));
+  else if (h === "" || h === "projects") { await loadProjects(); show("projects"); }
+});
+
 // initial route
+linkFieldLabels();
+labelSwitches();
 (async () => {
   try { await loadStyles(); } catch (e) { /* styles are optional */ }
   const h = location.hash.replace("#", "");

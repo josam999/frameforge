@@ -1,11 +1,15 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"frameforge/internal/ffx"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 )
 
 var transitions = map[string]bool{
@@ -20,6 +24,22 @@ var transitions = map[string]bool{
 // last lines of its stderr so the dashboard log shows the real reason.
 // runPipeline is the full job: plan -> assets -> voice -> render.
 func (st *Store) runPipeline(p *Project) {
+	started := time.Now()
+	// A run that is cancelled or fails half way still leaves its temp files
+	// behind, and on a phone a half-written clip is real disk. Clean this
+	// project's folder however the run ends.
+	defer st.sweepProject(p)
+	defer func() {
+		s := time.Since(started).Seconds()
+		st.update(p, func() {
+			switch p.Status {
+			case "done":
+				p.addLog("خلص في %s", roughTime(s))
+			case "failed":
+				p.addLog("وقف بعد %s", roughTime(s))
+			}
+		})
+	}()
 	defer func() {
 		if r := recover(); r != nil {
 			st.update(p, func() {
@@ -33,7 +53,7 @@ func (st *Store) runPipeline(p *Project) {
 		p.cancelReq = false
 		p.Output = ""
 		p.resetProgress()
-		p.addLog("run started")
+		p.addLog("بدأ التنفيذ")
 	})
 	// Plan once. Re-runs keep the existing scenes so per-scene edits
 	// (keywords, voice, length) and fetched footage survive.
@@ -47,19 +67,52 @@ func (st *Store) runPipeline(p *Project) {
 	} else {
 		st.update(p, func() {
 			p.stage("planning").State = "skipped"
-			p.addLog("re-run: keeping %d planned scenes", len(p.Scenes))
+			p.addLog("إعادة تشغيل: بنستخدم %d مشهد متخطّطين", len(p.Scenes))
 		})
 	}
 	if len(p.Scenes) == 0 {
-		st.update(p, func() { p.markActive("failed"); p.Status, p.Error = "failed", "no scenes" })
+		st.update(p, func() {
+			p.markActive("failed")
+			p.Status, p.Error = "failed", "مفيش مشاهد: اكتب جملة واحدة على الأقل في السكريبت"
+		})
 		return
 	}
 
 	if st.stopIfCancelled(p) {
 		return
 	}
+	// A long script takes a long time: say so before the wait starts, not after,
+	// and keep saying it as the real pace becomes measurable.
+	eff := st.effective(p)
+	est := renderEstimate(p.Scenes, eff)
+	if est != "" {
+		st.update(p, func() { p.addLog("%s", est) })
+	}
+	video, _, _, _ := estimateSeconds(p.Scenes, eff)
+	stopETA := st.liveETA(p, started, video)
+	defer stopETA()
 	st.update(p, func() { p.Status = "assets" })
 	st.stageBegin(p, "assets", len(p.Scenes))
+	// Stock search needs English tags, so every Arabic scene keyword has to be
+	// translated. Doing that one scene at a time was the longest part of a long
+	// render, so it happens here, six at a time, before the asset loop.
+	kws := make([]string, 0, len(p.Scenes))
+	for _, sc := range p.Scenes {
+		if sc.Keywords == "" {
+			sc.Keywords = keywordsOf(sc.Text)
+		}
+		kws = append(kws, sc.Keywords)
+	}
+	if fetched, failed := st.tr.prefetch(kws); fetched > 0 || len(failed) > 0 {
+		st.update(p, func() {
+			if fetched > 0 {
+				p.addLog("ترجمة كلمات المشاهد: %d كلمة جديدة اترجمت", fetched)
+			}
+			if len(failed) > 0 {
+				p.addLog("تنبيه: %d مشهد تعذّرت ترجمة كلماته وهيتعمل كارت لون لحد ما الترجمة ترجع", len(failed))
+			}
+		})
+	}
 	for _, sc := range p.Scenes {
 		if st.cancelRequested(p) {
 			break
@@ -92,8 +145,18 @@ func (st *Store) runPipeline(p *Project) {
 		return
 	}
 	st.stageEnd(p, "voice", "done")
-	st.update(p, func() { p.addLog("narration ready (%d of %d from cache)", cachedVoice, len(p.Scenes)) })
+	st.update(p, func() {
+		p.addLog("التعليق الصوتي جاهز (%d من %d من الكاش)", cachedVoice, len(p.Scenes))
+	})
 
+	if msg := st.checkDisk(p); msg != "" {
+		st.update(p, func() {
+			p.markActive("failed")
+			p.Status, p.Error = "failed", msg
+			p.addLog("%s", msg)
+		})
+		return
+	}
 	st.update(p, func() { p.Status = "rendering" })
 	out, err := st.render(p)
 	if st.stopIfCancelled(p) {
@@ -103,22 +166,27 @@ func (st *Store) runPipeline(p *Project) {
 		st.update(p, func() {
 			p.markActive("failed")
 			p.Status, p.Error = "failed", err.Error()
-			p.addLog("render failed: %v", err)
+			p.addLog("الرندر فشل: %v", err)
 		})
 		return
 	}
 	st.finishUsage(p, out)
 	st.update(p, func() {
-		p.Status = "done"
 		if p.voiceFailed > 0 {
-			p.Warning = fmt.Sprintf("%d of %d scenes have no narration (silent): check the voice settings and keys, then run again", p.voiceFailed, len(p.Scenes))
-			p.addLog("warning: %s", p.Warning)
+			p.Warning = fmt.Sprintf("%d من %d مشهد من غير تعليق صوتي (ساكتين): راجع إعدادات الصوت والمفاتيح وشغّل تاني", p.voiceFailed, len(p.Scenes))
+			p.addLog("تنبيه: %s", p.Warning)
 		}
 		p.Output = out
-		p.addLog("done: %s", out)
 	})
 	total, _ := ffx.ProbeDuration(filepath.Join(p.dir, out))
+	// the post pack and the other formats are part of finishing: the project only
+	// reads as done once they exist, so a finished-looking project always has its meta
 	st.afterDone(p, filepath.Join(p.dir, out), total)
+	st.update(p, func() {
+		p.markActive("done")
+		p.Status = "done"
+		p.addLog("خلصنا: %s", out)
+	})
 }
 
 // makeWhoosh synthesizes the transition whoosh with ffmpeg.
@@ -173,7 +241,7 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	media := filepath.Join(p.dir, sc.Media)
 	fontSize := s.CaptionFontSize
 	if fontSize <= 0 {
-		fontSize = int(float64(h) * 0.045)
+		fontSize = int(float64(h) * captionSizeRatio)
 	}
 	// Optional looks: more than one stock shot per scene, slow zoom/pan on stills.
 	var shots []string
@@ -303,14 +371,17 @@ func (st *Store) sceneClip(p *Project, sc *Scene, i int, captions bool) (path st
 	if err != nil {
 		return "", false, err
 	}
-	err = ffx.Run("ffmpeg", args...)
+	cancelled := func() bool { return st.cancelRequested(p) }
+	err = ffx.RunCancel(cancelled, "ffmpeg", args...)
 	if err != nil && enc.hw {
-		st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
+		st.update(p, func() {
+			p.addLog("المُرمِّز بالهاردوير %s فشل (%v)، هنستخدم السوفتوير", enc.name, err)
+		})
 		st.hwFailed()
 		enc = softEncoder()
 		key = keyFor(enc)
 		if args, tmp, err = build(enc); err == nil {
-			err = ffx.Run("ffmpeg", args...)
+			err = ffx.RunCancel(cancelled, "ffmpeg", args...)
 		}
 	}
 	if err != nil {
@@ -344,17 +415,37 @@ func (st *Store) render(p *Project) (string, error) {
 	}
 	var o renderOpts
 	out, err := st.renderOnce(p, o)
-	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() {
-		st.update(p, func() { p.addLog("styled captions failed (%v), retrying with classic captions", err) })
+	if errors.Is(err, ffx.ErrCancelled) {
+		return "", err
+	}
+	// Only a caption failure is worth a second pass: retrying anything else
+	// costs a full re-encode and blames the captions for a full disk.
+	if err != nil && s.CaptionsEnabled && s.CaptionStyle != capClassic && assAvailable() && captionError(err) {
+		st.update(p, func() {
+			p.addLog("الكابشن المنسّق فشل (%v)، بنجرب الكابشن العادي", err)
+		})
 		o.classic = true
 		out, err = st.renderOnce(p, o)
 	}
 	if err != nil && brandOn {
-		st.update(p, func() { p.addLog("branding failed (%v), rendering without it", err) })
+		st.update(p, func() { p.addLog("الهوية فشلت (%v)، هنعمل الفيديو من غيرها", err) })
 		o.noBrand = true
 		out, err = st.renderOnce(p, o)
 	}
 	return out, err
+}
+
+// captionError reports whether an ffmpeg failure came from the styled
+// captions (libass, the ASS script, a font) rather than from the media, the
+// encoder or the disk.
+func captionError(err error) bool {
+	m := strings.ToLower(err.Error())
+	for _, needle := range []string{"ass=", "libass", "font", "subtitle", "dialogue"} {
+		if strings.Contains(m, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func globTmp(dir string) []string {
@@ -412,9 +503,17 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		}
 		out, reused, err := st.sceneClip(p, sc, i, captions)
 		if err != nil && captions {
-			st.update(p, func() { p.addLog("captions failed (fonts?), continuing without") })
-			captions = false
-			out, reused, err = st.sceneClip(p, sc, i, false)
+			// say "captions failed" only when dropping them is what fixes it;
+			// otherwise the real reason (missing ffmpeg, unreadable media) is
+			// what the log has to show
+			out2, reused2, err2 := st.sceneClip(p, sc, i, false)
+			if err2 == nil {
+				st.update(p, func() { p.addLog("المشهد %d: الكابشن فشل (%v)، اتعمل من غيره", i+1, err) })
+				out, reused, err = out2, reused2, nil
+				captions = false
+			} else {
+				err = err2
+			}
 		}
 		if err != nil {
 			return "", fmt.Errorf("scene %d clip: %w", i+1, err)
@@ -426,9 +525,9 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		st.stageStep(p, "clips", reused)
 		st.update(p, func() {
 			if reused {
-				p.addLog("scene %d/%d: reused from cache", i+1, n)
+				p.addLog("المشهد %d من %d: من الكاش", i+1, n)
 			} else {
-				p.addLog("rendered scene %d/%d", i+1, n)
+				p.addLog("اتعمل المشهد %d من %d", i+1, n)
 			}
 		})
 	}
@@ -521,12 +620,12 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			if !ok {
 				if _, err := st.installRecommendedFont("tajawal"); err == nil {
 					font, ok = st.defaultCaptionFont(arabic)
-					st.update(p, func() { p.addLog("no Arabic font installed: downloaded Tajawal for captions") })
+					st.update(p, func() { p.addLog("مفيش خط عربي متسطّب: نزّلنا Tajawal للكابشن") })
 				}
 			}
 			if !ok {
 				st.update(p, func() {
-					p.addLog("no Arabic font installed and the download failed: install one in Settings > Fonts or captions may show boxes")
+					p.addLog("مفيش خط عربي ومحاولة التنزيل فشلت: سطّب خط من الإعدادات > الخطوط، وإلا الكابشن ممكن يطلع مربعات")
 				})
 			}
 		}
@@ -650,13 +749,14 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 	st.stageBegin(p, "mix", 1)
 	mainKey := keyFor(enc)
 	if keyMatches(mainPath, mainKey) {
-		st.update(p, func() { p.addLog("main video: reused from cache (nothing changed)") })
+		st.update(p, func() { p.addLog("الفيديو الأساسي: من الكاش (مفيش حاجة اتغيرت)") })
 		st.stageStep(p, "mix", true)
 	} else {
 		os.Remove(keyPath(mainPath))
+		cancelNow := func() bool { return st.cancelRequested(p) }
 		run := func(e encoder, chain []string) error {
 			last := -1
-			return ffx.RunProgress(func(sec float64) {
+			return ffx.RunProgressCancel(cancelNow, func(sec float64) {
 				if pct := int(sec / total * 100); pct != last && total > 0 {
 					last = pct
 					st.stagePct(p, "mix", pct)
@@ -665,7 +765,9 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 		}
 		err := run(enc, fc)
 		if err != nil && enc.hw {
-			st.update(p, func() { p.addLog("hardware encoder %s failed (%v), using software", enc.name, err) })
+			st.update(p, func() {
+				p.addLog("المُرمِّز بالهاردوير %s فشل (%v)، هنستخدم السوفتوير", enc.name, err)
+			})
 			st.hwFailed()
 			enc = softEncoder()
 			err = run(enc, fc)
@@ -675,7 +777,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			fcPlain := append([]string(nil), fc...)
 			fcPlain[loudIdx] = plainAout
 			if rerr := run(enc, fcPlain); rerr == nil {
-				st.update(p, func() { p.addLog("audio normalizer failed on silent audio, mixed without it") })
+				st.update(p, func() { p.addLog("تطبيع الصوت فشل على صوت ساكت، اتدمج من غيره") })
 				err = nil
 			}
 		}
@@ -701,13 +803,15 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			fileSig(filepath.Join(st.brandDir(), brand.Outro)), brand.ImageSecs, fw, fh, pf.fps, pf.crf, pf.preset, enc.name)
 		if keyMatches(outPath, outKey) {
 			introDur = st.introLen(brand)
-			st.update(p, func() { p.addLog("branding: reused from cache") })
+			st.update(p, func() { p.addLog("الهوية: من الكاش") })
 			st.stageStep(p, "brand", true)
 		} else {
 			os.Remove(keyPath(outPath))
 			d, err := st.joinBranding(p, brand, mainPath, outPath, fw, fh, pf, enc)
 			if err != nil {
-				st.update(p, func() { p.addLog("intro/outro failed (%v), keeping the video without them", err) })
+				st.update(p, func() {
+					p.addLog("الإنترو/الآوتر فشل (%v)، الفيديو هيكمل من غيرهم", err)
+				})
 				tmp := outPath + ".tmp.mp4"
 				if cerr := ffx.CopyFile(mainPath, tmp); cerr != nil {
 					return "", cerr
@@ -718,13 +822,15 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 			} else {
 				introDur = d
 				writeKey(outPath, outKey)
-				st.update(p, func() { p.addLog("branding applied") })
+				st.update(p, func() { p.addLog("الهوية اتطبقت") })
 			}
 			st.stageStep(p, "brand", false)
 		}
 		st.stageEnd(p, "brand", "done")
 	case useLogo:
-		st.update(p, func() { p.addLog("branding applied (logo drawn in the main pass)") })
+		st.update(p, func() {
+			p.addLog("الهوية اتطبقت (اللوجو اتـرسم في المرور الأساسي)")
+		})
 		st.stageEnd(p, "brand", "done")
 	default:
 		st.stageEnd(p, "brand", "skipped")
@@ -737,7 +843,7 @@ func (st *Store) renderOnce(p *Project, o renderOpts) (string, error) {
 				os.WriteFile(sp, []byte(shiftSRT(string(raw), introDur)), 0o644)
 			}
 		}
-		st.update(p, func() { p.Subtitles = sn; p.addLog("subtitles: %s", sn) })
+		st.update(p, func() { p.Subtitles = sn; p.addLog("الترجمة: %s", sn) })
 	}
 	return outName, nil
 }
@@ -765,4 +871,159 @@ func kenBurnsFilter(w, h, fps int, dur float64, idx int) string {
 		zp = fmt.Sprintf("zoompan=z=1.14:x='(iw-iw/zoom)*(1-on/%d)':y='(ih-ih/zoom)/2':d=%d:s=%dx%d:fps=%d", n, n, w, h, fps)
 	}
 	return pre + "," + zp + ",setsar=1,format=yuv420p"
+}
+
+// stockSceneSecs is what one scene's stock search and download costs on a
+// normal connection: a search plus a few megabytes of video. The old estimate
+// counted only local work, which is why a keyed run took much longer than the
+// line promised.
+const stockSceneSecs = 7.0
+
+// profileFactor scales the per-scene work (asset, narration, clip) for the
+// machine doing it. The 3 s a scene below was measured on a laptop-class CPU;
+// a phone profile renders 480p with two threads and takes about two and a half
+// times as long for the same scene.
+func profileFactor(s Settings) float64 {
+	// perf() resolves "auto" to the profile this machine will actually use, so
+	// the factor follows the preset rather than the raw setting.
+	switch s.perf().preset {
+	case "ultrafast":
+		return 2.5 // phone: 480p, two threads
+	case "veryfast":
+		return 1.5
+	}
+	return 1
+}
+
+// encodeSecsPerVideoSec is what the final mix costs per second of finished
+// video. Measured on a 90-scene run on a single-core machine: 488 seconds of
+// video were still encoding after three minutes twenty, so the old 0.15
+// under-promised the longest stage of a big render by three times. The phone
+// profile writes 480p, so it is a little cheaper per second of video.
+func encodeSecsPerVideoSec(s Settings) float64 {
+	if s.perf().preset == "ultrafast" {
+		return 0.35
+	}
+	return 0.45
+}
+
+// stockConfigured reports whether a scene with no media will actually be
+// downloaded instead of becoming a colour card.
+func stockConfigured(s Settings) bool {
+	if aiFootageConfigured(s) {
+		return true
+	}
+	return (s.UsePexels && s.PexelsAPIKey != "") || (s.UsePixabay && s.PixabayAPIKey != "")
+}
+
+// estimateSeconds splits a run's time into the part that is measured (the local
+// work) and the part that cannot be known in advance (the stock downloads), and
+// returns the video length, the low and high ends of the range, and how many
+// scenes will download.
+func estimateSeconds(scenes []*Scene, s Settings) (video, lo, hi float64, fetch int) {
+	words := 0
+	for _, sc := range scenes {
+		words += len(strings.Fields(sc.Text))
+		if sc.Media == "" && stockConfigured(s) {
+			fetch++
+		}
+	}
+	video = float64(words) / 2.4 // Arabic narration runs at about 2.4 words a second
+	local := profileFactor(s)*3*float64(len(scenes)) + encodeSecsPerVideoSec(s)*video
+	download := float64(fetch) * stockSceneSecs
+	return video, local + 0.6*download, local + 1.6*download, fetch
+}
+
+// renderEstimate is the sentence shown when a render will take more than a
+// couple of minutes. The local numbers come from measured runs: about 3 seconds
+// of work per scene (asset, narration, clip) and 0.15 seconds of encoding per
+// second of video. Downloads are not measurable in advance, so the line gives a
+// range that includes them instead of a floor that leaves them out: a line that
+// promises less time than the run takes is worse than no line at all.
+func renderEstimate(scenes []*Scene, s Settings) string {
+	video, lo, hi, fetch := estimateSeconds(scenes, s)
+	if hi < 180 {
+		return ""
+	}
+	var when string
+	if hi-lo < 15 { // nothing downloads: one number, not a range of one value
+		when = "حوالي " + roughTime(hi)
+	} else {
+		when = "من " + roughTime(lo) + " لـ" + roughTime(hi)
+	}
+	line := fmt.Sprintf("تقدير: %d مشهد، الفيديو حوالي %s. الرندر هياخد %s.",
+		len(scenes), roughTime(video), when)
+	if fetch > 0 {
+		line += fmt.Sprintf(" منهم %d مشهد هينزلوا لقطات من النت، ولو النت بطيء الوقت يزيد.", fetch)
+	}
+	return line + " سيبه شغال في الخلفية."
+}
+
+// liveETA replaces the opening guess with a number that is measured as the run
+// goes: once scene clips start landing, the pace so far says more than any
+// formula, so the log gets a corrected "about N left" line whenever the number
+// moves by a quarter. It never reports less than the opening model still says,
+// because a live line that under-promises is the same bug in a new place.
+func (st *Store) liveETA(p *Project, started time.Time, video float64) (stop func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	eff := st.effective(p)
+	factor, encode := profileFactor(eff), encodeSecsPerVideoSec(eff)
+	go func() {
+		t := time.NewTicker(45 * time.Second)
+		defer t.Stop()
+		last := 0.0
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				st.mu.Lock()
+				total := len(p.Scenes)
+				assetsDone := p.stage("assets").Done
+				clipsDone := p.stage("clips").Done
+				pct := p.percent()
+				st.mu.Unlock()
+				left := total - assetsDone
+				if left < 0 {
+					left = 0
+				}
+				videoLeft := 0.0
+				if total > 0 {
+					videoLeft = video * float64(left) / float64(total)
+				}
+				remain := factor*3*float64(left) + encode*videoLeft
+				if clipsDone >= 2 {
+					if m := time.Since(started).Seconds() / float64(clipsDone) * float64(total-clipsDone); m > remain {
+						remain = m
+					}
+				}
+				if remain < 15 {
+					remain = 15
+				}
+				if last > 0 && math.Abs(remain-last) < 0.25*last {
+					continue
+				}
+				last = remain
+				st.update(p, func() {
+					p.addLog("الباقي حوالي %s (%d%% خلص)", roughTime(remain), pct)
+				})
+			}
+		}
+	}()
+	return func() { once.Do(func() { close(done) }) }
+}
+
+// roughTime writes a duration the way a person says it.
+func roughTime(sec float64) string {
+	s := int(sec + 0.5)
+	switch {
+	case s >= 3600:
+		return fmt.Sprintf("%d ساعة و%d دقيقة", s/3600, (s%3600)/60)
+	case s < 60:
+		return fmt.Sprintf("%d ثانية", s)
+	case s%60 == 0:
+		return fmt.Sprintf("%d دقيقة", s/60)
+	}
+	return fmt.Sprintf("%d دقيقة و%d ثانية", s/60, s%60)
 }

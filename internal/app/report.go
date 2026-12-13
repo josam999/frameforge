@@ -16,6 +16,7 @@ type Usage struct {
 	ElevenChars    int     `json:"elevenlabs_chars"` // characters sent to ElevenLabs
 	ElevenScenes   int     `json:"elevenlabs_scenes"`
 	LocalTTSScenes int     `json:"local_tts_scenes"` // free Google TTS fallback
+	EdgeScenes     int     `json:"edge_tts_scenes"`  // free Microsoft voice
 	StockClips     int     `json:"stock_clips"`      // Pexels/Pixabay videos
 	StockPhotos    int     `json:"stock_photos"`
 	GeneratedCards int     `json:"generated_cards"` // scenes with no stock hit
@@ -55,6 +56,10 @@ func (u Usage) costs() []costLine {
 		lines = append(lines, costLine{"Google TTS (مجاني)",
 			fmt.Sprintf("%d مشهد", u.LocalTTSScenes), 0})
 	}
+	if u.EdgeScenes > 0 {
+		lines = append(lines, costLine{"صوت Microsoft (مجاني)",
+			fmt.Sprintf("%d مشهد", u.EdgeScenes), 0})
+	}
 	return lines
 }
 
@@ -92,7 +97,7 @@ func registerReportRoutes(mux *http.ServeMux, st *Store) {
 		p, ok := st.Projects[r.PathValue("id")]
 		if !ok {
 			st.mu.Unlock()
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		var u Usage

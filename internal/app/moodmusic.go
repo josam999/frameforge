@@ -199,11 +199,11 @@ func (st *Store) buildMoodBed(p *Project, s Settings, starts, durs []float64, to
 	args = append(args, "-filter_complex", strings.Join(fc, ";"), "-map", "[bed]",
 		"-c:a", "aac", "-b:a", "160k", out)
 	if err := ffx.Run("ffmpeg", args...); err != nil {
-		st.update(p, func() { p.addLog("mood music failed (%v), using the single track", err) })
+		st.update(p, func() { p.addLog("موسيقى المزاج فشلت (%v)، بنستخدم المقطوعة الواحدة", err) })
 		return ""
 	}
 	writeKey(out, key)
-	st.update(p, func() { p.addLog("mood music: %d segments", len(segs)) })
+	st.update(p, func() { p.addLog("موسيقى المزاج: %d مقطع", len(segs)) })
 	return out
 }
 
@@ -226,7 +226,7 @@ func registerMoodRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("GET /api/projects/{id}/moods", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Lock()
@@ -244,7 +244,7 @@ func registerMoodRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/moods", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		var in struct {
@@ -259,7 +259,7 @@ func registerMoodRoutes(mux *http.ServeMux, st *Store) {
 		err := st.editScenes(p, func(sc []*Scene) ([]*Scene, error) {
 			if in.Scene != nil {
 				if *in.Scene < 0 || *in.Scene >= len(sc) {
-					return nil, errors.New("no such scene")
+					return nil, errors.New("مفيش مشهد بالرقم ده: حدّث الصفحة وجرب تاني")
 				}
 				if in.Mood != "" && !validMood(in.Mood) {
 					return nil, errors.New("unknown mood")

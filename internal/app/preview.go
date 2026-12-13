@@ -54,7 +54,7 @@ func (st *Store) previewClip(p *Project, i int) (string, error) {
 	}
 	if i < 0 || i >= len(p.Scenes) {
 		st.mu.Unlock()
-		return "", errors.New("no such scene")
+		return "", errors.New("مفيش مشهد بالرقم ده: حدّث الصفحة وجرب تاني")
 	}
 	sc := p.Scenes[i]
 	needMedia := sc.Media == ""
@@ -67,7 +67,7 @@ func (st *Store) previewClip(p *Project, i int) (string, error) {
 		st.mu.Unlock()
 	}
 	if sc.Media == "" {
-		return "", errors.New("this scene has no footage yet")
+		return "", errors.New("المشهد ده لسه مفيش له لقطة: دوس إعادة البحث أو شغّل المشروع يجيبها")
 	}
 	s := st.effective(p)
 	ffx.SetThreads(s.perf().threads)
@@ -102,7 +102,7 @@ func (st *Store) previewAll(p *Project) (string, error) {
 	n := len(p.Scenes)
 	st.mu.Unlock()
 	if n == 0 {
-		return "", errors.New("the project has no scenes yet: run it once or add scenes")
+		return "", errors.New("المشروع لسه مفيش فيه مشاهد: شغّله مرة أو ضيف مشاهد")
 	}
 	var list strings.Builder
 	for i := 0; i < n; i++ {
@@ -139,7 +139,7 @@ func registerPreviewRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/preview", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		name, err := st.previewAll(p)
@@ -149,7 +149,7 @@ func registerPreviewRoutes(mux *http.ServeMux, st *Store) {
 		p, ok := st.lookup(r.PathValue("id"))
 		i, err := strconv.Atoi(r.PathValue("i"))
 		if !ok || err != nil {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		name, perr := st.previewClip(p, i)

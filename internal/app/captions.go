@@ -20,6 +20,11 @@ const (
 
 var hexColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
+// captionSizeRatio is the caption font size as a share of the frame height when
+// the size setting is 0. The styled (ASS) captions and the plain drawtext
+// fallback must agree, or the same settings give different sizes.
+const captionSizeRatio = 0.055
+
 // assColor converts #RRGGBB to the ASS &HAABBGGRR form.
 func assColor(hex string, def string) string { return assColorA(hex, def, 0) }
 
@@ -95,6 +100,155 @@ func assTime(sec float64) string {
 var assEscaper = strings.NewReplacer("\\", "\\\\", "{", "(", "}", ")", "\n", " ")
 
 func assText(s string) string { return assEscaper.Replace(s) }
+
+// isEmoji reports whether r is an emoji or one of the joiners that glue an
+// emoji together. The caption font has no emoji glyphs, so an emoji in the
+// script was drawn as an empty box on screen.
+func isEmoji(r rune) bool {
+	switch {
+	case r >= 0x1F000 && r <= 0x1FAFF, // pictographs, symbols, flags
+		r >= 0x1F1E6 && r <= 0x1F1FF, // regional indicators
+		r >= 0x2600 && r <= 0x27BF,   // misc symbols and dingbats
+		r >= 0x2B00 && r <= 0x2BFF,
+		r >= 0xFE00 && r <= 0xFE0F, // variation selectors
+		r == 0x200D || r == 0x20E3: // zero width joiner, keycap
+		return true
+	}
+	return false
+}
+
+// stripEmoji removes emoji from caption text. They are not spoken, and the
+// font cannot draw them.
+func stripEmoji(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if !isEmoji(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// captionWidth is the horizontal space a caption may use: the frame minus the
+// 40px side margins the style sets.
+func captionWidth(w int) int { return w - 80 }
+
+// glyphWeight estimates how wide a rune is as a share of the font size. Without
+// real font metrics this is what keeps a long word from running off the frame:
+// it only has to be good enough to catch a token that cannot fit.
+func glyphWeight(r rune) float64 {
+	switch r {
+	case 'i', 'l', 'j', 'I', '1', '.', ',', ':', ';', '!', '|', '\'', '/', '\\':
+		return 0.30
+	case 'm', 'w', 'M', 'W', '@', '%':
+		return 0.85
+	case ' ':
+		return 0.28
+	}
+	if unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hiragana, r) || unicode.Is(unicode.Katakana, r) {
+		return 1.0
+	}
+	if r > 0x2000 { // Arabic, Hebrew and other wide scripts
+		return 0.58
+	}
+	return 0.55
+}
+
+// tokenWidth estimates the rendered width of s in pixels at the given font size.
+func tokenWidth(s string, size int) int {
+	w := 0.0
+	for _, r := range s {
+		w += glyphWeight(r)
+	}
+	return int(w * float64(size))
+}
+
+// breakToken splits a token that is too wide for one line at its separators,
+// and only hard-breaks when it has none. A token with separators is never cut
+// mid-word: a URL breaks as "https://" then "frameforge.example.com/" then
+// "download/" then "export-final.mp4".
+func breakToken(s string, size, usable int) []string {
+	if usable <= 0 {
+		return []string{s}
+	}
+	seps := "/.-_:?=&,"
+	var lines []string
+	var cur, seg strings.Builder
+	if strings.ContainsAny(s, seps) {
+		flushSeg := func() {
+			if seg.Len() == 0 {
+				return
+			}
+			if cur.Len() > 0 && tokenWidth(cur.String()+seg.String(), size) > usable {
+				lines = append(lines, cur.String())
+				cur.Reset()
+			}
+			cur.WriteString(seg.String())
+			seg.Reset()
+		}
+		for _, r := range s {
+			seg.WriteRune(r)
+			if strings.ContainsRune(seps, r) {
+				flushSeg()
+			}
+		}
+		flushSeg()
+		if cur.Len() > 0 {
+			lines = append(lines, cur.String())
+		}
+		if len(lines) > 0 {
+			return lines
+		}
+		return []string{s}
+	}
+	for _, r := range s {
+		cur.WriteRune(r)
+		if tokenWidth(cur.String(), size) > usable {
+			rs := []rune(cur.String())
+			cur.Reset()
+			cur.WriteString(string(rs[:len(rs)-1]))
+			lines = append(lines, cur.String())
+			cur.Reset()
+			cur.WriteRune(r)
+		}
+	}
+	if cur.Len() > 0 {
+		lines = append(lines, cur.String())
+	}
+	if len(lines) == 0 {
+		return []string{s}
+	}
+	return lines
+}
+
+// fitToken returns the escaped token, broken onto several lines and shrunk when
+// a single word is wider than the caption area. Without this a URL or a long
+// English word is drawn straight off both edges of the frame.
+func fitToken(s string, size, usable int) string {
+	if size <= 0 || usable <= 0 || tokenWidth(s, size) <= usable {
+		return assText(s)
+	}
+	lines := breakToken(s, size, usable)
+	widest := 0
+	for _, l := range lines {
+		if w := tokenWidth(l, size); w > widest {
+			widest = w
+		}
+	}
+	scale := ""
+	if widest > usable {
+		pct := usable * 100 / widest
+		if pct < 40 {
+			pct = 40
+		}
+		scale = fmt.Sprintf("{\\fscx%d\\fscy%d}", pct, pct)
+	}
+	esc := make([]string, len(lines))
+	for i, l := range lines {
+		esc[i] = assText(l)
+	}
+	return scale + strings.Join(esc, "\\N")
+}
 
 type capOpts struct {
 	W, H      int
@@ -174,7 +328,7 @@ func buildASS(scenes []*Scene, starts, durs []float64, o capOpts) string {
 func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts) string {
 	size := o.Size
 	if size <= 0 {
-		size = int(float64(o.H) * 0.055)
+		size = int(float64(o.H) * captionSizeRatio)
 	}
 	marginV := int(float64(o.H) * 0.10)
 	if !o.Configured {
@@ -215,11 +369,12 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 	fmt.Fprintf(&sb, "Style: Default,%s,%d,%s,%s,%s,%s,%d,0,0,0,100,100,0,0,%d,%d,%d,%d,40,40,%d,1\n\n",
 		o.Font, size, primary, secondary, outline, backColor, bold, borderStyle, border, shadow, an, marginV)
 	tag := o.animTag()
+	usable := captionWidth(o.W)
 	fix := func(w string) string {
 		if o.Uppercase {
 			w = strings.ToUpper(w)
 		}
-		return assText(w)
+		return fitToken(stripEmoji(w), size, usable)
 	}
 	sb.WriteString("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
 	for i, sc := range scenes {
@@ -231,11 +386,15 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 		// ، ؛ ؟ ...). Timing keeps the original words untouched; a word
 		// that is only punctuation keeps its text so it never blanks.
 		dw := make([]string, len(words))
+		vis := make([]bool, len(words))
 		for k, w := range words {
 			dw[k] = strings.TrimFunc(w, unicode.IsPunct)
 			if dw[k] == "" {
 				dw[k] = w
 			}
+			// a word that is only an emoji has nothing the font can draw:
+			// keep its time, drop its page
+			vis[k] = strings.TrimSpace(stripEmoji(dw[k])) != ""
 		}
 		t0, t1 := speechSpan(sc, starts[i], durs[i])
 		wd, ok := realWordDurations(pdir, sc, len(words))
@@ -288,17 +447,21 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 		}
 		switch o.Style {
 		case capBox:
-			mw := make([]string, len(dw))
+			mw := make([]string, 0, len(dw))
 			for k := range dw {
-				mw[k] = mark(dw[k])
+				if vis[k] {
+					mw = append(mw, mark(dw[k]))
+				}
 			}
 			fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n", assTime(t0), assTime(t1+0.2), scTag, strings.Join(mw, " "))
 		case capWord:
 			t := t0
 			for k := range words {
 				end := t + wd[k]
-				fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-					assTime(t), assTime(end), scTag, mark(dw[k]))
+				if vis[k] {
+					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
+						assTime(t), assTime(end), scTag, mark(dw[k]))
+				}
 				t = end
 			}
 		default: // karaoke
@@ -311,9 +474,14 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 					start := t
 					var line []string
 					for range pg {
-						line = append(line, mark(dw[k]))
+						if vis[k] {
+							line = append(line, mark(dw[k]))
+						}
 						t += wd[k]
 						k++
+					}
+					if len(line) == 0 {
+						continue
 					}
 					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
 						assTime(start), assTime(t), scTag, strings.Join(line, " "))
@@ -325,12 +493,18 @@ func buildASSDir(pdir string, scenes []*Scene, starts, durs []float64, o capOpts
 				// space, which is backwards for Arabic, and bidi reorders
 				// karaoke lines inconsistently (verified with this ffmpeg
 				// build). One exactly-timed word on screen at a time is
-				// always correct.
+				// always correct. The style's primary colour is the highlight
+				// (that is what a karaoke sweep paints), so each event has to
+				// ask for the normal caption colour explicitly, or every word
+				// would look like the spoken one.
 				t := t0
+				base := "{\\1c" + assColor(o.Color, "#FFFFFF") + "}"
 				for k := range words {
 					end := t + wd[k]
-					fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s\n",
-						assTime(t), assTime(end), scTag, mark(dw[k]))
+					if vis[k] {
+						fmt.Fprintf(&sb, "Dialogue: 0,%s,%s,Default,,0,0,0,,%s%s%s\n",
+							assTime(t), assTime(end), scTag, base, mark(dw[k]))
+					}
 					t = end
 				}
 				continue

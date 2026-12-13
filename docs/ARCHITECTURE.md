@@ -6,10 +6,13 @@ step for the front end: the dashboard files are embedded into the binary.
 
 ```
 cmd/frameforge/     the main function: flags, store, server, listen
+cmd/clipforge/      the experimental long-video-to-clips command (needs Python)
 internal/app/       everything the product does (one package)
+internal/clips/     clipforge's segmentation, caption and render code
 internal/ffx/       outside-world helpers: ffmpeg, HTTP, files
 web/                dashboard assets, embedded into the binary
-docs/               this file
+sidecar/asr.py      the Whisper sidecar clipforge calls
+docs/               this file, the FAQ, clipforge and the Windows guide
 ```
 
 ## cmd/frameforge
@@ -27,7 +30,7 @@ One package, many files, each file one responsibility. They all share the same
 
 | File | What it owns |
 | --- | --- |
-| `store.go` | `Store`, `Project`, `Scene`; loading and saving `data/projects.json`; per-project folders; scene logs |
+| `store.go` | `Store`, `Project`, `Scene`; loading and saving `data/projects/<id>/project.json`; per-project folders; scene logs |
 | `settings.go` | `Settings`: defaults, normalization, masked view for the API, secret merging on save |
 | `queue.go` | the worker: one project at a time, in order |
 | `manage.go` | editing a project while it is not running: cancel, delete, scene edits |
@@ -134,7 +137,7 @@ controls to an existing view and is wrapped in its own function scope by
 ```
 data/
   settings.json     keys and defaults (0600)
-  projects.json     the project list and scene metadata
+  projects/<id>/project.json   one file per project: title, script, scenes, log, usage
   projects/<id>/    media, narration, clips, captions, output.mp4, *.key stage stamps
   brand/            logo, intro, outro
   music/            music library

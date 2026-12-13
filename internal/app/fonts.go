@@ -85,7 +85,7 @@ func fontFamily(path string) (string, error) {
 			return best, nil
 		}
 	}
-	return "", errors.New("no family name found")
+	return "", errors.New("مش لاقي اسم الخط في الملف: جرّب خط تاني")
 }
 
 // FontInfo is an installed font file and its family name.

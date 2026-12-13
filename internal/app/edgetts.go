@@ -70,14 +70,34 @@ func realWordDurations(pdir string, sc *Scene, n int) ([]float64, bool) {
 	return d, true
 }
 
-// edgeVoiceFor picks the Edge voice: the setting wins, else a default per
-// language (Egyptian Arabic for Arabic, Andrew for everything else).
+// ttsLang resolves the narration language: the project's choice when it has
+// one, else the script itself. An Arabic script read by an English voice comes
+// back as an empty turn (no audio at all), so guessing English is not safe.
+func ttsLang(text, lang string) string {
+	if lang != "" {
+		return lang
+	}
+	if arabicRe.MatchString(text) {
+		return "ar"
+	}
+	return ""
+}
+
+// edgeVoiceFor picks the Edge voice: the setting wins, else the default for
+// the language.
 func edgeVoiceFor(s Settings, lang string) string {
 	if s.EdgeVoice != "" {
 		return s.EdgeVoice
 	}
+	return defaultEdgeVoice(lang)
+}
+
+// defaultEdgeVoice is the free voice for a language. ar-EG-ShakirNeural is not
+// used: the service drops the connection for it (verified against the live
+// service), while Salma returns audio and word timings.
+func defaultEdgeVoice(lang string) string {
 	if lang == "ar" {
-		return "ar-EG-ShakirNeural"
+		return "ar-EG-SalmaNeural"
 	}
 	return "en-US-AndrewNeural"
 }
@@ -398,12 +418,21 @@ func (w *wsConn) Close() error {
 
 // edgeNarrate speaks one scene with the free Microsoft voice and stores the
 // word timings next to the mp3 for word-by-word captions.
-func (st *Store) edgeNarrate(p *Project, sc *Scene, idx int, s Settings, out string) error {
-	voice := edgeVoiceFor(s, p.Lang)
+func (st *Store) edgeNarrate(p *Project, sc *Scene, idx int, s Settings, lang, out string) error {
+	voice := edgeVoiceFor(s, lang)
 	if sc.VoiceID != "" && strings.HasSuffix(sc.VoiceID, "Neural") {
 		voice = sc.VoiceID
 	}
 	words, err := edgeTTS(sc.Text, voice, out)
+	if err != nil && voice != defaultEdgeVoice(lang) {
+		// the chosen voice was refused: retry once with the language default
+		// before giving up on the free voice entirely
+		fallback := defaultEdgeVoice(lang)
+		st.update(p, func() {
+			p.addLog("المشهد %d: الصوت %s فشل (%v)، بنجرب %s", idx+1, voice, err, fallback)
+		})
+		words, err = edgeTTS(sc.Text, fallback, out)
+	}
 	if err != nil {
 		return err
 	}

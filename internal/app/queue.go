@@ -13,8 +13,9 @@ const queueSize = 1000
 const maxBatchItems = 200
 
 // startQueue runs queued projects one at a time, in the order they were added.
+// The channel itself is made in openStore, so a store without a worker still
+// accepts work (and reports a full queue instead of blocking on a nil channel).
 func (st *Store) startQueue() {
-	st.queue = make(chan *Project, queueSize)
 	go func() {
 		for p := range st.queue {
 			st.mu.Lock()
@@ -32,18 +33,18 @@ func (st *Store) enqueue(p *Project) error {
 	st.mu.Lock()
 	if isWorking(p.Status) {
 		st.mu.Unlock()
-		return errors.New("already running or queued")
+		return errors.New("المشروع شغال أو في الطابور بالفعل: استنى يخلص أو الغيه")
 	}
 	p.Status, p.Error = "queued", ""
-	p.addLog("added to queue")
+	p.addLog("اتضاف للطابور")
 	st.saveProjectLocked(p)
 	st.mu.Unlock()
 	select {
 	case st.queue <- p:
 		return nil
 	default:
-		st.update(p, func() { p.Status, p.Error = "draft", "queue is full" })
-		return errors.New("queue is full")
+		st.update(p, func() { p.Status, p.Error = "draft", "الطابور مليان: استنى شوية وجرب تاني" })
+		return errors.New("الطابور مليان: استنى شوية وجرب تاني")
 	}
 }
 

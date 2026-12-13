@@ -49,7 +49,15 @@ func (st *Store) captionPreviewFrame(s Settings, text string) ([]byte, error) {
 	w, h := s.frameSize()
 	font := s.CaptionFont
 	if font == "" {
-		font, _ = st.defaultCaptionFont(arabicRe.MatchString(text))
+		arabic := arabicRe.MatchString(text)
+		var ok bool
+		if font, ok = st.defaultCaptionFont(arabic); !ok {
+			// a fresh install has no font yet; the render downloads one, so the
+			// preview must too, or it shows boxes and looks broken
+			if _, err := st.installRecommendedFont("tajawal"); err == nil {
+				font, _ = st.defaultCaptionFont(arabic)
+			}
+		}
 	}
 	dir, err := os.MkdirTemp("", "ffcap")
 	if err != nil {
@@ -79,7 +87,7 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("GET /api/projects/{id}/captions", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		eff := captionOf(st.effective(p))
@@ -91,12 +99,12 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("PUT /api/projects/{id}/captions", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		var in CaptionCfg
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		if err := st.setCaptions(p, &in); err != nil {
@@ -112,7 +120,7 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("DELETE /api/projects/{id}/captions", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		if err := st.setCaptions(p, nil); err != nil {
@@ -134,7 +142,7 @@ func registerCaptionRoutes(mux *http.ServeMux, st *Store) {
 			Text        string      `json:"text"`
 		}
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		st.mu.Lock()

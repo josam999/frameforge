@@ -15,7 +15,7 @@ pv.appendChild(box);
 const q = (s) => box.querySelector(s);
 q("#an-go").onclick = async (ev) => {
   if (!currentProject) return;
-  ev.target.disabled = true;
+  ev.currentTarget.disabled = true;
   try {
     const a = await api(`/api/projects/${currentProject.id}/analyze`, { method: "POST" });
     q("#an-out").classList.remove("hidden");
@@ -23,7 +23,7 @@ q("#an-go").onclick = async (ev) => {
     q("#an-notes").innerHTML = (a.notes || []).map((n) => `<li>${n.replace(/</g, "&lt;")}</li>`).join("");
     q("#an-scenes").value = (a.scenes || []).join("\n");
   } catch (e) { toast(e.message); }
-  ev.target.disabled = false;
+  ev.currentTarget.disabled = false;
 };
 q("#an-apply").onclick = async () => {
   if (!currentProject) return;

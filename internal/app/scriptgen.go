@@ -101,7 +101,7 @@ func fetchArticle(raw string) (string, error) {
 	}
 	text := htmlToText(string(b))
 	if len([]rune(text)) < 200 {
-		return "", errors.New("could not find enough text on that page")
+		return "", errors.New("الصفحة دي مفيهاش نص كفاية: جرّب لينك مقال تاني")
 	}
 	r := []rune(text)
 	if len(r) > 8000 {
@@ -288,7 +288,7 @@ func registerScriptRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/script", func(w http.ResponseWriter, r *http.Request) {
 		var in scriptRequest
 		if decode(r, &in) != nil {
-			http.Error(w, "bad request", 400)
+			http.Error(w, "الطلب مش مفهوم: حدّث الصفحة وجرب تاني", 400)
 			return
 		}
 		text, ai, warn, err := st.generateScriptWarn(in)

@@ -7,7 +7,7 @@ The software is free (MIT). The APIs are not, but you choose them. Gemini, Pexel
 No. With no keys you get colour-card visuals and the free Google voice, so you can see the whole flow work before you sign up for anything. Add a Gemini key to get real scene planning and a Pixabay or Pexels key for real footage.
 
 **Does my script or my video leave my machine?**
-Only to the services you configured: the script text goes to Gemini for planning, search keywords go to Pexels/Pixabay, narration text goes to the voice service. Nothing goes anywhere else, and there is no analytics code in the project.
+Only to the services the app needs: the script text goes to Gemini for planning (or to your OpenAI-compatible provider), search keywords go to Pexels/Pixabay and, when the keywords are not English, to Google Translate to translate them, narration text goes to the voice service you use (ElevenLabs, Microsoft's free Edge voice, or Google's free translate voice), and the recommended fonts are downloaded from the Google Fonts repository on GitHub. Nothing else leaves the machine, and there is no analytics code in the project.
 
 **Can it run on my phone?**
 That is what the `phone` performance profile and the Termux guide are for. Be honest with yourself about the trade-off: a phone renders slower than a laptop, and a long video will take minutes. Start with a 3 to 5 scene script. The Termux steps in the README have not been verified on a real phone yet, so expect to hit a rough edge and please open an issue if you do.
@@ -21,7 +21,8 @@ Because the point is a single binary you can drop on a weak machine or a phone. 
 **How much RAM does it use?**
 About 13 MB idle in the measured runs, with a 1 MB cap on request bodies. Rendering memory is ffmpeg's, and the `phone` and `low` profiles keep that small.
 
-**Arabic: is it real RTL or reversed text?**
+**The Arabic voice sounds robotic. Why?**
+That is Google's free translate voice, which the app uses when the Microsoft one fails or is switched off. The Microsoft voice (Edge TTS) is the better free one and is on by default; the project log says which voice each scene used. If every scene says the Microsoft voice failed, check Settings > voice name, or leave the field empty for the default voice of the script's language.
 Real. Captions are shaped through libass with a proper Arabic font (Tajawal or Amiri download with one click), and the timing is word by word against the narration. If your build of ffmpeg lacks libass, captions fall back to plain text and Arabic will look broken; that is a build problem, not a font problem.
 
 **Can it post for me?**

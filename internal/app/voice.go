@@ -27,26 +27,35 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 	out := filepath.Join(p.dir, name)
 	sc.narration = name
 
+	// The narration language: the project's choice, else the script itself.
+	// Without this an Arabic script gets an English voice, which the free
+	// service answers with an empty turn (no audio) instead of an error.
+	lang := ttsLang(sc.Text, p.Lang)
+
 	// cache: the same text, voice, provider and language gives the same audio
 	provider, voiceKey := "none", ""
 	switch {
 	case s.ElevenLabsAPIKey != "":
 		provider = "elevenlabs"
-		voiceKey = voiceFor(s, p.Lang)
+		voiceKey = voiceFor(s, lang)
 		if sc.VoiceID != "" {
 			voiceKey = sc.VoiceID
 		}
 		voiceKey += "|" + resolveModel(s)
+	case s.EdgeTTS && edgePaused() && s.FallbackVoice:
+		// the free Microsoft voice just failed here: go straight to the
+		// fallback instead of failing the same way on every scene and run
+		provider = "google"
 	case s.EdgeTTS:
 		provider = "edge"
-		voiceKey = edgeVoiceFor(s, p.Lang)
+		voiceKey = edgeVoiceFor(s, lang)
 		if sc.VoiceID != "" && strings.HasSuffix(sc.VoiceID, "Neural") {
 			voiceKey = sc.VoiceID
 		}
 	case s.FallbackVoice:
 		provider = "google"
 	}
-	key := hashKey("narr1", sc.Text, provider, voiceKey, p.Lang)
+	key := hashKey("narr1", sc.Text, provider, voiceKey, lang)
 	if keyMatches(out, key) {
 		if d, err := ffx.ProbeDuration(out); err == nil && d > 0.2 {
 			st.update(p, func() { sc.Duration = d })
@@ -58,8 +67,11 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 	var err error
 	via := ""
 	switch {
+	case provider == "google":
+		err = googleTTSLang(sc.Text, out, lang)
+		via = "google"
 	case s.ElevenLabsAPIKey != "" && !elevenPaused():
-		voice := voiceFor(s, p.Lang)
+		voice := voiceFor(s, lang)
 		if sc.VoiceID != "" {
 			voice = sc.VoiceID
 		}
@@ -67,7 +79,7 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		used, err = elevenLabsTTSKeys(sc.Text, s.ElevenLabsAPIKey, voice, resolveModel(s), out)
 		via = "elevenlabs"
 		if err == nil && used != resolveModel(s) {
-			st.update(p, func() { p.addLog("scene %d: model %s was refused, used %s", idx+1, resolveModel(s), used) })
+			st.update(p, func() { p.addLog("المشهد %d: الموديل %s اترفض، استخدمنا %s", idx+1, resolveModel(s), used) })
 			via = "" // not the model the cache key says: do not cache it
 		}
 		if err != nil {
@@ -75,30 +87,33 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 				pauseEleven() // plan limit: stop calling it for every scene
 				err = fmt.Errorf("%w (ElevenLabs paused for 10 minutes, using the free voice; pick a premade voice or upgrade the plan)", err)
 			}
-			st.update(p, func() { p.addLog("scene %d: ElevenLabs failed: %v", idx+1, err) })
+			st.update(p, func() { p.addLog("المشهد %d: ElevenLabs فشل: %v", idx+1, err) })
 			via = ""
-			if s.EdgeTTS {
-				err = st.edgeNarrate(p, sc, idx, s, out)
+			if s.EdgeTTS && !edgePaused() {
+				err = st.edgeNarrate(p, sc, idx, s, lang, out)
 				via = "edge"
 			}
 			if err != nil && s.FallbackVoice {
-				err = googleTTSLang(sc.Text, out, p.Lang)
+				err = googleTTSLang(sc.Text, out, lang)
 				via = "google"
 			}
 		}
 	case s.EdgeTTS:
-		err = st.edgeNarrate(p, sc, idx, s, out)
+		err = st.edgeNarrate(p, sc, idx, s, lang, out)
 		via = "edge"
 		if err != nil {
-			st.update(p, func() { p.addLog("scene %d: Edge voice failed: %v", idx+1, err) })
+			st.update(p, func() {
+				p.addLog("المشهد %d: صوت مايكروسوفت المجاني فشل (%v)، هنستخدم صوت جوجل مؤقتًا", idx+1, err)
+			})
+			pauseEdge()
 			via = ""
 			if s.FallbackVoice {
-				err = googleTTSLang(sc.Text, out, p.Lang)
+				err = googleTTSLang(sc.Text, out, lang)
 				via = "google"
 			}
 		}
 	case s.FallbackVoice:
-		err = googleTTSLang(sc.Text, out, p.Lang)
+		err = googleTTSLang(sc.Text, out, lang)
 		via = "google"
 	default:
 		err = fmt.Errorf("no voice provider configured")
@@ -107,14 +122,14 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		switch via {
 		case "elevenlabs":
 			st.update(p, func() {
-				p.addLog("scene %d: narrated with ElevenLabs model %s", idx+1, resolveModel(s))
+				p.addLog("المشهد %d: اتعمل بصوت ElevenLabs موديل %s", idx+1, resolveModel(s))
 				p.use().ElevenChars += len([]rune(sc.Text))
 				p.use().ElevenScenes++
 			})
 		case "edge":
 			st.update(p, func() {
-				p.addLog("scene %d: narrated with the free Microsoft voice", idx+1)
-				p.use().LocalTTSScenes++
+				p.addLog("المشهد %d: اتعمل بصوت مايكروسوفت المجاني", idx+1)
+				p.use().EdgeScenes++
 			})
 		case "google":
 			st.update(p, func() { p.use().LocalTTSScenes++ })
@@ -124,11 +139,13 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 	if err != nil {
 		d := estimateDuration(sc.Text)
 		st.update(p, func() {
-			p.addLog("scene %d: voice failed, using %.1fs silence", idx+1, d)
+			p.addLog("المشهد %d: الصوت فشل، هنستخدم %.1f ثانية سكوت", idx+1, d)
 			sc.Duration = d
 			p.voiceFailed++
 		})
-		silence(out, d)
+		if serr := silence(out, d); serr != nil {
+			st.update(p, func() { p.addLog("المشهد %d: مفيش صوت ومقدرناش نكتب مسار ساكت: %v", idx+1, serr) })
+		}
 		if provider == "none" { // nothing to retry later, so the silence is cacheable
 			writeKey(out, key)
 		}
@@ -139,10 +156,34 @@ func (st *Store) narrateScene(p *Project, sc *Scene, idx int) (reused bool) {
 		d = estimateDuration(sc.Text)
 	}
 	st.update(p, func() { sc.Duration = d })
-	if via == provider { // a fallback voice is not cached: the next run retries the primary
+	// Cache the audio under the provider that actually made it, so an unchanged
+	// scene is reused on the next run even when a fallback voice did the work.
+	// The primary provider keeps its own key, so fixing the voice setting
+	// re-synthesises instead of silently keeping the fallback audio.
+	if via == provider {
 		writeKey(out, key)
+	} else if via != "" {
+		writeKey(out, hashKey("narr1", sc.Text, via, narrVoiceKey(via, s, sc, lang), lang))
 	}
 	return false
+}
+
+// narrVoiceKey is the voice part of the narration cache key for one provider.
+func narrVoiceKey(provider string, s Settings, sc *Scene, lang string) string {
+	switch provider {
+	case "elevenlabs":
+		v := voiceFor(s, lang)
+		if sc.VoiceID != "" {
+			v = sc.VoiceID
+		}
+		return v + "|" + resolveModel(s)
+	case "edge":
+		if sc.VoiceID != "" && strings.HasSuffix(sc.VoiceID, "Neural") {
+			return sc.VoiceID
+		}
+		return edgeVoiceFor(s, lang)
+	}
+	return ""
 }
 
 func estimateDuration(text string) float64 {
@@ -153,10 +194,19 @@ func estimateDuration(text string) float64 {
 	return d
 }
 
-func silence(out string, seconds float64) {
-	ffx.Run("ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+func silence(out string, seconds float64) error {
+	return ffx.Run("ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
 		"-t", fmt.Sprintf("%.3f", seconds), out)
 }
+
+// edgePausedUntil stops the free Microsoft voice for a while after it fails,
+// so a re-run goes straight to the fallback (and to the cached audio) instead
+// of failing the same way on every scene.
+var edgePausedUntil atomic.Int64
+
+func edgePaused() bool { return time.Now().Unix() < edgePausedUntil.Load() }
+
+func pauseEdge() { edgePausedUntil.Store(time.Now().Add(5 * time.Minute).Unix()) }
 
 // elevenLabsTTSKeys tries each configured key in order (several keys can be
 // separated by commas or new lines). A key that is refused or out of quota

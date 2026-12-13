@@ -241,9 +241,15 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	// Arabic keywords that would otherwise find nothing.
 	search := sc.Keywords
 	if !hasLatin(search) {
-		if en := translateKeywords(search); en != "" {
-			st.update(p, func() { p.addLog("scene keywords %q searched as %q", sc.Keywords, en) })
+		if en, err := st.tr.get(search); en != "" {
+			st.update(p, func() { p.addLog("كلمات المشهد %q اتبحث عنها بـ %q", sc.Keywords, en) })
 			search = en
+		} else if err != nil {
+			// say it out loud: the search then runs on Arabic keywords, finds
+			// nothing, and the scene becomes a colour card
+			st.update(p, func() {
+				p.addLog("تعذّر ترجمة كلمات مشهد %q (%v): البحث هيتم بالعربي وممكن مفيش لقطة", sc.Keywords, err)
+			})
 		}
 	}
 	ext := ".mp4"
@@ -286,7 +292,7 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 	for _, src := range sources {
 		u, err := src.get()
 		if err != nil {
-			st.update(p, func() { p.addLog("%s %s search failed: %v", src.name, src.kind, err) })
+			st.update(p, func() { p.addLog("بحث %s %s فشل: %v", src.name, src.kind, err) })
 			continue
 		}
 		if u == "" {
@@ -320,13 +326,13 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 		w, hh := s.frameSize()
 		name = fmt.Sprintf("media_%s.png", tag)
 		if err := colorCard(filepath.Join(p.dir, name), w, hh, idx); err != nil {
-			st.update(p, func() { p.addLog("scene %d: no media found", idx+1) })
+			st.update(p, func() { p.addLog("المشهد %d: مفيش صورة ولا لقطة", idx+1) })
 			return
 		}
 		st.update(p, func() {
 			sc.Media, sc.MediaKind = name, "image"
 			p.use().GeneratedCards++
-			p.addLog("scene %d: color card (no stock hit for %q)", idx+1, sc.Keywords)
+			p.addLog("المشهد %d: كارت لون (مفيش لقطة لـ %q)", idx+1, sc.Keywords)
 		})
 		return
 	}
@@ -345,14 +351,14 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 					} else {
 						p.use().StockPhotos++
 					}
-					p.addLog("scene %d: %s %s (cache)", idx+1, kind, sc.Keywords)
+					p.addLog("المشهد %d: %s %s (من الكاش)", idx+1, kindArabic(kind), sc.Keywords)
 				})
 				return
 			}
 		}
 	}
 	if err := ffx.Download(link, dest); err != nil {
-		st.update(p, func() { p.addLog("scene %d: download failed: %v", idx+1, err) })
+		st.update(p, func() { p.addLog("المشهد %d: التنزيل فشل: %v", idx+1, err) })
 		return
 	}
 	if cached != "" {
@@ -365,7 +371,7 @@ func (st *Store) fetchSceneAssetMain(p *Project, sc *Scene) {
 		} else {
 			p.use().StockPhotos++
 		}
-		p.addLog("scene %d: %s for %q", idx+1, kind, sc.Keywords)
+		p.addLog("المشهد %d: %s لـ %q", idx+1, kindArabic(kind), sc.Keywords)
 	})
 }
 
@@ -374,4 +380,16 @@ func colorCard(path string, w, h, index int) error {
 	return ffx.Run("ffmpeg", "-y", "-f", "lavfi",
 		"-i", fmt.Sprintf("color=c=%s:s=%dx%d:d=1:r=30", color, w, h),
 		"-frames:v", "1", path)
+}
+
+// kindArabic is the word a person reads in the log. The internal kind stays
+// English: it is stored on the scene and read back by the pipeline.
+func kindArabic(kind string) string {
+	switch kind {
+	case "video":
+		return "فيديو"
+	case "photo":
+		return "صورة"
+	}
+	return kind
 }

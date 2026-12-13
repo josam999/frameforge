@@ -6,8 +6,10 @@ import (
 	"frameforge/internal/ffx"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Scene is one beat of the video: its line of script, the stock-footage
@@ -91,14 +93,21 @@ type Store struct {
 	queue    chan *Project
 	bulk     bulkState
 	hw       hwState // hardware-encoder test result
+	tr       *translator
 }
 
-func OpenStore(dir string) (*Store, error) {
+func OpenStore(dir string) (*Store, error) { return openStore(dir, true) }
+
+// openStore opens a data dir. With startWorker false the queue exists but
+// nothing consumes it, which is what tests want: a queued render would keep
+// writing files into the test's temp dir after the test finished.
+func openStore(dir string, startWorker bool) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "projects"), 0o755); err != nil {
 		return nil, err
 	}
 	os.MkdirAll(filepath.Join(dir, "cache"), 0o755)
 	st := &Store{dir: dir, Settings: loadSettings(dir), Projects: map[string]*Project{}}
+	st.tr = newTranslator(filepath.Join(dir, "cache"))
 	entries, _ := os.ReadDir(filepath.Join(dir, "projects"))
 	for _, e := range entries {
 		if !e.IsDir() {
@@ -116,12 +125,103 @@ func OpenStore(dir string) (*Store, error) {
 		if isWorking(p.Status) { // interrupted run
 			p.Status = "draft"
 			p.markActive("stopped") // finished scene clips and narration stay cached; Run resumes
-			p.addLog("previous run was interrupted; back to draft")
+			p.addLog("التنفيذ اللي فات اتقطع: المشروع رجع مسودة")
+			// write it back, or the next start reports the same interruption again
+			if b, err := json.MarshalIndent(&p, "", "  "); err == nil {
+				ffx.WriteFileAtomic(filepath.Join(p.dir, "project.json"), b, 0o644)
+			}
 		}
 		st.Projects[p.ID] = &p
 	}
-	st.startQueue()
+	st.sweepTemps()
+	st.queue = make(chan *Project, queueSize)
+	if startWorker {
+		st.startQueue()
+	}
 	return st, nil
+}
+
+// isTempFile reports whether a name is a half-written file a killed run leaves
+// behind. Every stage writes to a temp name and renames it into place, so these
+// are the only names a crash can strand:
+//   - a clip, the mixed video or a brand segment still encoding: *.tmp.mp4
+//   - a thumbnail or a music copy: *.tmp.jpg, *.tmp.mp3
+//   - a voice part from the free service: narr_001.part2.mp3
+//   - a download or a font mid-copy: *.part
+//   - one of the .tmp-* files an atomic write creates before its rename
+func isTempFile(name string) bool {
+	switch {
+	case strings.HasPrefix(name, ".tmp-"):
+		return true
+	case strings.Contains(name, ".tmp."), strings.HasSuffix(name, ".tmp"), strings.HasSuffix(name, ".part"):
+		return true
+	}
+	if i := strings.LastIndex(name, ".part"); i > 0 {
+		rest := name[i+len(".part"):]
+		if dot := strings.IndexByte(rest, '.'); dot > 0 {
+			digits := rest[:dot]
+			for _, r := range digits {
+				if r < '0' || r > '9' {
+					return false
+				}
+			}
+			return true // narr_001.part2.mp3
+		}
+	}
+	return false
+}
+
+// sweepDir deletes the temp files a killed run left in one folder and returns
+// how many bytes that freed. Everything else in a project folder is a finished,
+// keyed stage file and stays.
+func sweepDir(dir string) int64 {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	var freed int64
+	for _, e := range entries {
+		if e.IsDir() || !isTempFile(e.Name()) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil {
+			freed += fi.Size()
+		}
+		os.Remove(filepath.Join(dir, e.Name()))
+	}
+	return freed
+}
+
+// sweepProject cleans one project folder. It runs when that project's run ends,
+// including a cancelled one, so a stopped render leaves nothing behind even when
+// the process itself is killed before the next start.
+func (st *Store) sweepProject(p *Project) {
+	if p == nil || p.dir == "" {
+		return
+	}
+	if freed := sweepDir(p.dir); freed > 0 {
+		st.update(p, func() {
+			p.addLog("اتنضف %.1f ميجا ملفات مؤقتة من التشغيل اللي فات", float64(freed)/(1<<20))
+		})
+	}
+}
+
+// sweepTemps deletes the temp files a killed run leaves behind: a half-written
+// clip or upload can be hundreds of megabytes, which on a phone is real disk.
+// It runs once at startup, over every project and the shared cache, because a
+// SIGKILL leaves no chance to clean up in place.
+func (st *Store) sweepTemps() {
+	projects, err := os.ReadDir(filepath.Join(st.dir, "projects"))
+	if err == nil {
+		for _, p := range projects {
+			if p.IsDir() {
+				sweepDir(filepath.Join(st.dir, "projects", p.Name()))
+			}
+		}
+	}
+	sweepDir(filepath.Join(st.dir, "cache"))
+	sweepDir(st.brandDir())
+	sweepDir(st.musicDir())
 }
 
 func (st *Store) saveProjectLocked(p *Project) {
@@ -137,11 +237,24 @@ func (st *Store) update(p *Project, fn func()) {
 	st.saveProjectLocked(p)
 }
 
+// cleanText drops control characters (a NUL from a file that is not UTF-8
+// would otherwise reach the narration text, the subtitle file and the ffmpeg
+// filter graph) and trims the result.
+func cleanText(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '\n' || r == '\t' || r == '\r' || !unicode.IsControl(r) {
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
 func (st *Store) newProject(title, script string) (*Project, error) {
 	p := &Project{
 		ID:        ffx.RandID(),
-		Title:     title,
-		Script:    script,
+		Title:     cleanText(title),
+		Script:    cleanText(script),
 		CreatedAt: time.Now(),
 		Status:    "draft",
 		dir:       filepath.Join(st.dir, "projects", ffx.RandID()),

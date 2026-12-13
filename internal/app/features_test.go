@@ -105,7 +105,9 @@ func TestBulkRunsAndLimits(t *testing.T) {
 }
 
 func TestVariantCopiesFilesAndNeverRecurses(t *testing.T) {
-	st, _ := newTestServer(t)
+	// no worker: a queued variant would start rendering into the temp dir while
+	// the test is still reading it
+	st := idleStore(t)
 	p, _ := st.newProject("t", "a")
 	p.Scenes = []*Scene{{Text: "a", Media: "media_x.mp4", MediaKind: "video", Extra: []string{"media_x_x1.mp4"}}}
 	for _, n := range []string{"media_x.mp4", "media_x_x1.mp4", "narr_000.mp3", "narr_000.mp3.key", "output.mp4"} {

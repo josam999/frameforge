@@ -57,7 +57,11 @@ func takeState(s, provider string) bool {
 }
 
 func redirectURI(r *http.Request, provider string) string {
-	return "http://" + r.Host + "/api/publish/" + provider + "/callback"
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host + "/api/publish/" + provider + "/callback"
 }
 
 func ytConfigured(s Settings) bool { return s.YouTubeClientID != "" && s.YouTubeClientSecret != "" }
@@ -262,8 +266,8 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("GET /api/publish/status", func(w http.ResponseWriter, r *http.Request) {
 		s := snap()
 		writeJSON(w, map[string]interface{}{
-			"youtube": map[string]interface{}{"configured": ytConfigured(s), "connected": ytConnected(s), "redirect_uri": redirectURI(r, "youtube")},
-			"tiktok":  map[string]interface{}{"configured": ttConfigured(s), "connected": ttConnected(s), "redirect_uri": redirectURI(r, "tiktok")},
+			"youtube":   map[string]interface{}{"configured": ytConfigured(s), "connected": ytConnected(s), "redirect_uri": redirectURI(r, "youtube")},
+			"tiktok":    map[string]interface{}{"configured": ttConfigured(s), "connected": ttConnected(s), "redirect_uri": redirectURI(r, "tiktok")},
 			"instagram": map[string]interface{}{"configured": igConfigured(s), "connected": igConfigured(s)},
 		})
 	})
@@ -272,7 +276,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		switch p := r.PathValue("provider"); p {
 		case "youtube":
 			if !ytConfigured(s) {
-				http.Error(w, "add the YouTube client ID and secret in Settings first", 400)
+				http.Error(w, "ضيف YouTube Client ID و Secret في الإعدادات الأول", 400)
 				return
 			}
 			q := url.Values{"client_id": {s.YouTubeClientID}, "redirect_uri": {redirectURI(r, p)},
@@ -281,29 +285,29 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 			http.Redirect(w, r, ytAuthURL+"?"+q.Encode(), http.StatusFound)
 		case "tiktok":
 			if !ttConfigured(s) {
-				http.Error(w, "add the TikTok client key and secret in Settings first", 400)
+				http.Error(w, "ضيف TikTok Client Key و Secret في الإعدادات الأول", 400)
 				return
 			}
 			q := url.Values{"client_key": {s.TikTokClientKey}, "redirect_uri": {redirectURI(r, p)},
 				"response_type": {"code"}, "scope": {"video.upload"}, "state": {newState(p)}}
 			http.Redirect(w, r, ttAuthURL+"?"+q.Encode(), http.StatusFound)
 		default:
-			http.Error(w, "unknown service", 404)
+			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)
 		}
 	})
 	mux.HandleFunc("GET /api/publish/{provider}/callback", func(w http.ResponseWriter, r *http.Request) {
 		p := r.PathValue("provider")
 		if p != "youtube" && p != "tiktok" {
-			http.Error(w, "unknown service", 404)
+			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)
 			return
 		}
 		if !takeState(r.URL.Query().Get("state"), p) {
-			http.Error(w, "invalid or expired sign-in, start again from Settings", 400)
+			http.Error(w, "الربط مش صالح أو انتهت صلاحيته: ابدأ تاني من الإعدادات", 400)
 			return
 		}
 		code := r.URL.Query().Get("code")
 		if code == "" {
-			http.Error(w, "the sign-in was cancelled", 400)
+			http.Error(w, "الربط اتلغى: جرب تربط تاني من الإعدادات", 400)
 			return
 		}
 		s := snap()
@@ -335,7 +339,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 	mux.HandleFunc("POST /api/projects/{id}/publish/{provider}", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := st.lookup(r.PathValue("id"))
 		if !ok {
-			http.Error(w, "not found", 404)
+			http.Error(w, "مش موجود: يمكن اتمسح. ارجع للصفحة الرئيسية واختار المشروع من القايمة", 404)
 			return
 		}
 		st.mu.Lock()
@@ -343,7 +347,7 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		title := p.Title
 		st.mu.Unlock()
 		if status != "done" || output == "" {
-			http.Error(w, "render the video first", 400)
+			http.Error(w, "اعمل الفيديو الأول", 400)
 			return
 		}
 		var pr publishRequest
@@ -356,48 +360,48 @@ func registerPublishRoutes(mux *http.ServeMux, st *Store) {
 		switch prov := r.PathValue("provider"); prov {
 		case "youtube":
 			if !ytConnected(s) {
-				http.Error(w, "YouTube is not connected: add the client ID/secret in Settings and press Connect", 400)
+				http.Error(w, "YouTube مش مربوط: ضيف الـ Client ID والـ Secret في الإعدادات ودوس ربط", 400)
 				return
 			}
 			link, err := ytUpload(s, file, pr)
 			if err != nil {
-				st.update(p, func() { p.addLog("YouTube upload failed: %v", err) })
+				st.update(p, func() { p.addLog("رفع يوتيوب فشل: %v", err) })
 				http.Error(w, err.Error(), 502)
 				return
 			}
-			st.update(p, func() { p.addLog("uploaded to YouTube: %s", link) })
+			st.update(p, func() { p.addLog("اترفع على يوتيوب: %s", link) })
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		case "tiktok":
 			if !ttConnected(s) {
-				http.Error(w, "TikTok is not connected: add the client key/secret in Settings and press Connect", 400)
+				http.Error(w, "تيك توك مش مربوط: ضيف الـ Client Key والـ Secret في الإعدادات ودوس ربط", 400)
 				return
 			}
 			if err := ttUpload(s, file); err != nil {
-				st.update(p, func() { p.addLog("TikTok upload failed: %v", err) })
+				st.update(p, func() { p.addLog("رفع تيك توك فشل: %v", err) })
 				http.Error(w, err.Error(), 502)
 				return
 			}
-			st.update(p, func() { p.addLog("sent to the TikTok inbox as a draft") })
+			st.update(p, func() { p.addLog("اتبعت لصندوق تيك توك كمسودة") })
 			writeJSON(w, map[string]string{"status": "ok", "note": "افتح تطبيق تيك توك وكمّل النشر من المسودات"})
 		case "instagram":
 			if !igConfigured(s) {
-				http.Error(w, "Instagram is not set up: add the access token and account id in Settings", 400)
+				http.Error(w, "إنستجرام مش مضبوط: ضيف الـ Access Token والـ Account ID في الإعدادات", 400)
 				return
 			}
 			caption := pr.Title
 			if pr.Description != "" {
-			caption = pr.Title + "\n\n" + pr.Description
+				caption = pr.Title + "\n\n" + pr.Description
 			}
 			link, err := igUpload(s, file, caption)
 			if err != nil {
-				st.update(p, func() { p.addLog("Instagram upload failed: %v", err) })
+				st.update(p, func() { p.addLog("رفع انستجرام فشل: %v", err) })
 				http.Error(w, err.Error(), 502)
 				return
 			}
-			st.update(p, func() { p.addLog("published to Instagram: %s", link) })
+			st.update(p, func() { p.addLog("اتنشر على انستجرام: %s", link) })
 			writeJSON(w, map[string]string{"status": "ok", "url": link})
 		default:
-			http.Error(w, "unknown service", 404)
+			http.Error(w, "خدمة مش معروفة: حدّث الصفحة وجرب تاني", 404)
 		}
 	})
 }

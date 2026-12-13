@@ -79,7 +79,7 @@ func (st *Store) fetchExtraShots(p *Project, sc *Scene, s Settings, count int) {
 		for _, sr := range srcs {
 			u, err := sr.get()
 			if err != nil {
-				st.update(p, func() { p.addLog("scene %d: extra shot search failed: %v", idx+1, err) })
+				st.update(p, func() { p.addLog("المشهد %d: بحث اللقطة الإضافية فشل: %v", idx+1, err) })
 				continue
 			}
 			if u != "" {
@@ -104,7 +104,7 @@ func (st *Store) fetchExtraShots(p *Project, sc *Scene, s Settings, count int) {
 		}
 		if !ok {
 			if err := ffx.Download(link, dest); err != nil {
-				st.update(p, func() { p.addLog("scene %d: extra shot download failed: %v", idx+1, err) })
+				st.update(p, func() { p.addLog("المشهد %d: تنزيل اللقطة الإضافية فشل: %v", idx+1, err) })
 				return
 			}
 			if cached != "" {
@@ -115,7 +115,7 @@ func (st *Store) fetchExtraShots(p *Project, sc *Scene, s Settings, count int) {
 			sc.Extra = append(sc.Extra, name)
 			sc.ExtraSrc = append(sc.ExtraSrc, link)
 			p.use().StockClips++
-			p.addLog("scene %d: extra shot %d for %q", idx+1, j+1, kw)
+			p.addLog("المشهد %d: لقطة إضافية %d لـ %q", idx+1, j+1, kw)
 		})
 	}
 }

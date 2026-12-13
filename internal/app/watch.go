@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Watch folder: drop a script file (.txt or .md) into a folder and the app
@@ -67,7 +68,11 @@ func (st *Store) watchTick() ([]string, error) {
 			moveWatchFile(full, failed)
 			continue
 		}
-		script := strings.TrimSpace(string(raw))
+		if !utf8.Valid(raw) { // not a text file: do not turn mojibake into a video
+			moveWatchFile(full, failed)
+			continue
+		}
+		script := cleanText(string(raw))
 		if script == "" {
 			moveWatchFile(full, failed)
 			continue
@@ -184,7 +189,7 @@ func registerWatchRoutes(mux *http.ServeMux, st *Store) {
 				return
 			}
 			if err := os.MkdirAll(abs, 0o755); err != nil {
-				http.Error(w, "cannot use this folder: "+err.Error(), 400)
+				http.Error(w, "مش قادر أستخدم المجلد ده: اختار مجلد تاني عندك صلاحية كتابة فيه ("+err.Error()+")", 400)
 				return
 			}
 			dir = abs

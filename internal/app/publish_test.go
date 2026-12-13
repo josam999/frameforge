@@ -14,7 +14,7 @@ func TestPublishNotConfigured(t *testing.T) {
 	st, h := newTestServer(t)
 	p, _ := st.newProject("t", "a")
 	p.Status, p.Output = "done", "output.mp4"
-	if r := call(h, "POST", "/api/projects/"+p.ID+"/publish/youtube", `{}`); r.Code != 400 || !strings.Contains(r.Body.String(), "not connected") {
+	if r := call(h, "POST", "/api/projects/"+p.ID+"/publish/youtube", `{}`); r.Code != 400 || !strings.Contains(r.Body.String(), "مش مربوط") {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
 	}
 	if r := call(h, "GET", "/api/publish/youtube/auth", ""); r.Code != 400 {
@@ -25,7 +25,7 @@ func TestPublishNotConfigured(t *testing.T) {
 		t.Fatalf("%s", r.Body.String())
 	}
 	p.Status = "draft"
-	if r := call(h, "POST", "/api/projects/"+p.ID+"/publish/youtube", `{}`); r.Code != 400 || !strings.Contains(r.Body.String(), "render") {
+	if r := call(h, "POST", "/api/projects/"+p.ID+"/publish/youtube", `{}`); r.Code != 400 || !strings.Contains(r.Body.String(), "اعمل الفيديو") {
 		t.Fatalf("unrendered project: %d %s", r.Code, r.Body.String())
 	}
 }

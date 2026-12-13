@@ -30,7 +30,11 @@ async function bulkShowIfOn() {
     if (s.bulk_topics) { const st = await bulkRefresh(); if (st.running) bulkWatch(); }
   } catch (e) { bp.classList.add("hidden"); }
 }
-document.querySelector("#new-project-btn").addEventListener("click", bulkShowIfOn);
+// both entry points to the new-project page: the nav tab and the button
+["#new-project-btn", 'nav button[data-view="new"]'].forEach((sel) => {
+  const b = document.querySelector(sel);
+  if (b) b.addEventListener("click", bulkShowIfOn);
+});
 bq("#bulk-go").onclick = async () => {
   const topics = bq("#bulk-topics").value.split("\n").map((t) => t.trim()).filter(Boolean);
   if (!topics.length) { toast("اكتب فكرة واحدة على الأقل"); return; }
